@@ -37,6 +37,7 @@ authors" to match. The maintainer and the licence are unchanged.
   (R-release), macOS (R-release).
 * R-hub: Linux (R-devel), Ubuntu next (R-devel), Windows (R-devel), macOS
   arm64 (R-devel).
+* win-builder: Windows (R-devel, 2026-11-17 r90926 ucrt).
 
 ## R CMD check results
 
@@ -45,6 +46,8 @@ authors" to match. The maintainer and the licence are unchanged.
 * The incoming check may list the ROR ID `02xwr1996` as possibly invalid, with
   ror.org answering 429 (Too Many Requests). The ID is that of the Grains
   Research and Development Corporation and is active in the ROR registry.
+* "deciles" and "th" are flagged as possibly misspelled in the Description.
+  Both are correct: "th" is the suffix of "99th percentile".
 * Days since last update: this update corrects the check failures the CRAN
   Team asked to have corrected.
 
