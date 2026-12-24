@@ -329,7 +329,7 @@ unmask <- function(x, rec, column = NULL) {
         col = col, direction = "forward"
       )
     }
-    new_chr <- ifelse(is.na(val_chr), NA_character_, unname(map[val_chr]))
+    new_chr <- .map_lookup(map, val_chr)
     if (is.factor(val)) {
       factor(new_chr, levels = .clone_levels(map))
     } else {
@@ -385,7 +385,7 @@ unmask <- function(x, rec, column = NULL) {
         col = col, direction = "inverse"
       )
     }
-    new_chr <- ifelse(is.na(val_chr), NA_character_, unname(inv[val_chr]))
+    new_chr <- .map_lookup(inv, val_chr)
     if (is_logical_class(target_class)) {
       return(as_logical_labels(new_chr))
     }

@@ -62,7 +62,7 @@ alias_levels <- function(x, prefix) {
     }
     alias_pool <- .alias_pool(prefix, length(lvls))
     map <- stats::setNames(alias_pool[.alias_order(length(lvls))], lvls)
-    out <- factor(unname(map[as.character(x)]), levels = alias_pool)
+    out <- factor(.map_lookup(map, as.character(x)), levels = alias_pool)
     return(list(x = out, map = map))
   }
   if (is.numeric(x)) {
@@ -76,7 +76,7 @@ alias_levels <- function(x, prefix) {
     }
     alias_pool <- .alias_pool(prefix, length(uvals))
     map <- stats::setNames(alias_pool[.alias_order(length(uvals))], uvals)
-    out <- unname(ifelse(is.na(x_chr), NA_character_, map[x_chr]))
+    out <- .map_lookup(map, x_chr)
     return(list(x = out, map = map))
   }
 
@@ -110,6 +110,12 @@ alias_levels <- function(x, prefix) {
 
 is_aliasable_level_vector <- function(x) {
   is.factor(x) || is.character(x) || is.logical(x)
+}
+
+# Values of a named map for `key`, matched as whole strings. Indexing by name
+# never matches the empty string, so a blank label would come back missing.
+.map_lookup <- function(map, key) {
+  unname(map[match(key, names(map))])
 }
 
 # Exact character key of numeric values: the first form that reads back.

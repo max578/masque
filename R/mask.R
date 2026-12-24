@@ -1179,11 +1179,11 @@ mask <- function(df,
 # type. Numeric values are matched by their character form.
 .relabel_with_map <- function(x, map) {
   if (is.factor(x)) {
-    new_chr <- unname(map[as.character(x)])
+    new_chr <- .map_lookup(map, as.character(x))
     return(factor(new_chr, levels = .clone_levels(map)))
   }
   x_chr <- if (is.numeric(x)) as.character(x) else as.character(x)
-  ifelse(is.na(x_chr), NA_character_, unname(map[x_chr]))
+  .map_lookup(map, x_chr)
 }
 
 # Internal: validate `noise`, which picks the draw of the noise action.

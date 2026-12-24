@@ -391,7 +391,7 @@
     return(y)
   }
   inv <- stats::setNames(names(map), unname(map))
-  unname(inv[.level_key(y)])
+  .map_lookup(inv, .level_key(y))
 }
 
 # Table-level checks against permutation baselines. Design, treatment, id,

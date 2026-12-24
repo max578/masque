@@ -26,7 +26,7 @@ permute_levels <- function(x) {
     }
     perm <- sample(lvls, length(lvls), replace = FALSE)
     map <- stats::setNames(perm, lvls)
-    out <- factor(unname(map[as.character(x)]), levels = lvls)
+    out <- factor(.map_lookup(map, as.character(x)), levels = lvls)
     return(list(x = out, map = map))
   }
   if (is.character(x)) {
@@ -36,7 +36,7 @@ permute_levels <- function(x) {
     }
     perm <- sample(uvals, length(uvals), replace = FALSE)
     map <- stats::setNames(perm, uvals)
-    out <- ifelse(is.na(x), NA_character_, map[as.character(x)])
+    out <- .map_lookup(map, x)
     return(list(x = out, map = map))
   }
   if (is.numeric(x)) {
