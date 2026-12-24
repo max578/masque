@@ -220,6 +220,7 @@ mask_set <- function(input,
     )
   }
   link_groups <- built$groups
+  .warn_tables_not_linked(link_groups)
   shared_by_table <- built$shared_by_table
 
   if (!quiet) .report_links(link_groups)
@@ -406,8 +407,8 @@ mask_set <- function(input,
   }
 }
 
-# Cross-table links: a column name in two or more tables with a compatible
-# kind and a shared value. `links` forces a set; FALSE turns links off.
+# Cross-table links: a column of compatible kind, over the tables whose values
+# overlap another's. `links` names the columns; FALSE turns links off.
 .resolve_links <- function(tables, roles, links, mode) {
   if (isFALSE(links)) {
     return(list())
@@ -432,28 +433,68 @@ mask_set <- function(input,
     multi <- links
   }
 
+  named <- is.character(links)
   groups <- list()
   for (col in multi) {
     tabs <- name_tables[[col]]
-    # Compatible kind across tables and at least one shared value.
     kinds <- vapply(tabs, function(nm) col_kind(tables[[nm]][[col]]),
       character(1L)
     )
-    if (!.kinds_compatible(kinds)) next
+    if (!.kinds_compatible(kinds)) {
+      if (named) .refuse_link(col, "its type differs between tables")
+      next
+    }
     # A null clone links no noise column unless asked: a shared alias map
     # would carry the real values across the set.
-    if (identical(mode, "null") && !is.character(links) &&
+    if (identical(mode, "null") && !named &&
       .any_noise_action(roles, tabs, col)) {
       next
     }
     vals <- lapply(tabs, function(nm) {
       unique(stats::na.omit(as.character(tables[[nm]][[col]])))
     })
-    shared_vals <- Reduce(intersect, vals)
-    if (!length(shared_vals)) next
-    groups[[col]] <- list(name = col, tables = tabs)
+    linked <- .overlaps_another(vals)
+    if (!any(linked)) {
+      if (named) .refuse_link(col, "no value of it is shared between tables")
+      next
+    }
+    groups[[col]] <- list(
+      name = col, tables = tabs[linked], unlinked = tabs[!linked]
+    )
   }
   groups
+}
+
+# TRUE for each set of values that shares a value with another of the sets.
+.overlaps_another <- function(vals) {
+  vapply(seq_along(vals), function(i) {
+    any(vals[[i]] %in% unlist(vals[-i]))
+  }, logical(1L))
+}
+
+# Stop on a column named in `links` that no two tables can be linked on.
+.refuse_link <- function(col, why) {
+  cli::cli_abort(c(
+    "`links` names {.val {col}}, which cannot be linked: {why}.",
+    i = "Remove it from `links`, or give it one type and shared values."
+  ), class = c("masque_bad_links_refusal", "orchestra_refusal"))
+}
+
+# Warn, whatever `quiet` says, about each table a link leaves out.
+.warn_tables_not_linked <- function(link_groups) {
+  for (g in link_groups) {
+    if (!length(g$unlinked)) next
+    cli::cli_warn(c(
+      paste0(
+        "Column {.val {g$name}} is linked across {.val {g$tables}} but not ",
+        "in {.val {g$unlinked}}, whose values match no other table."
+      ),
+      i = paste0(
+        "It is masked on its own there, so a join on it finds no row in ",
+        "the other tables, as in the source."
+      )
+    ), class = "masque_table_not_linked")
+  }
 }
 
 # TRUE when `col` has action "noise" in any of the tables named.
