@@ -165,8 +165,8 @@
   maps <- list()
   notes <- character()
 
-  # Noise columns draw one independent value per unit; the finite-count rule
-  # counts units, since each unit's value is one summary input.
+  # Noise columns draw one independent value per unit; the small-sample rule
+  # reads the unit values, since each unit's value is one summary input.
   for (cl in cols[action == "noise"]) {
     res <- .noise_column(ut[[cl]], noise,
       prefix = paste0(cl, "_L"), name = cl,

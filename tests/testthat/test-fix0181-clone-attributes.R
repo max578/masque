@@ -161,8 +161,8 @@ labelled_source <- function() {
   attr(d$yield, "scaled:scale") <- stats::sd(d$yield)
   attr(d$age, "label") <- "Age at surgery, ward 4"
   d$block <- structure(d$block, comment = "randomised by the trial nurse")
-  d$sex <- structure(rep(c(1L, 1L, 2L), n / 3L),
-                     labels = c(Male = 1L, Female = 2L))
+  d$score <- structure(seq_len(n) %% 12L,
+                       labels = c(none = 0L, severe = 11L))
   d$wet <- structure(rep(c(TRUE, FALSE, TRUE), n / 3L),
                      label = "Irrigated, north paddock")
   d$soil <- structure(rep(c("clay", "loam", "sand", "silt", "peat"), n / 5L),
@@ -180,7 +180,7 @@ test_that("the prepared table holds an attribute on every added column", {
   expect_setequal(
     extra_column_attributes(d),
     c("yield:scaled:center", "yield:scaled:scale", "age:label",
-      "block:comment", "sex:labels", "wet:label", "soil:label",
+      "block:comment", "score:labels", "wet:label", "soil:label",
       "grade:comment", "grade:contrasts", "sown:label")
   )
 })
@@ -200,7 +200,7 @@ test_that("a kept column carries its values and no attribute beyond them", {
   expect_identical(extra_column_attributes(s), character())
   expect_identical(s$yield, as.vector(d$yield))
   expect_identical(s$age, as.vector(d$age))
-  expect_identical(s$sex, as.vector(d$sex))
+  expect_identical(s$score, as.vector(d$score))
   expect_identical(s$wet, as.vector(d$wet))
   expect_identical(s$soil, as.vector(d$soil))
   expect_identical(s$variety, d$variety)

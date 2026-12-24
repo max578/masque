@@ -10,7 +10,8 @@ null_fixture <- function() {
       variety = factor(rep(sprintf("V%02d", 1:5), 12L)),
       yield = round(stats::rlnorm(n, 1.5, 0.3), 2),
       share = stats::runif(n),
-      count = stats::rpois(n, 4),
+      # Counts over 12 or more values, so they take the summary draw.
+      count = stats::rpois(n, 4) * 5L + rep(0:4, 12L),
       soil = sample(c("clay", "loam", "sand"), n, TRUE),
       grade = factor(sample(c("A", "B", "C", "D"), n, TRUE)),
       wet = sample(c(TRUE, FALSE), n, TRUE),

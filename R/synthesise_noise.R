@@ -6,8 +6,8 @@
 # the 99th percentile, read as the quantile function at 0, 0.1, ..., 1.
 .NOISE_PROBS <- c(0.01, seq(0.1, 0.9, by = 0.1), 0.99)
 
-# Fewest finite values a summary draw reads. Eleven or fewer are recovered
-# exactly from the eleven knots, so a shorter column takes the standard draw.
+# Fewest distinct finite values a summary draw reads: eleven or fewer are
+# recovered exactly from the eleven knots. A logical column counts its cells.
 .NOISE_MIN_FINITE <- 12L
 
 # Internal: draw one column as noise. `x` is the original column; `noise` is
@@ -61,12 +61,12 @@
     return(list(x = x, map = NULL))
   }
   note <- NULL
-  if (!identical(noise, "standard") && n_fin < .NOISE_MIN_FINITE) {
-    note <- .noise_small_warning(name, n_fin, what)
+  n_distinct <- data.table::uniqueN(v[fin])
+  if (!identical(noise, "standard") && n_distinct < .NOISE_MIN_FINITE) {
+    note <- .noise_small_warning(
+      name, n_distinct, c("distinct finite value", "distinct finite values")
+    )
     noise <- "standard"
-  } else if (!identical(noise, "standard") &&
-    data.table::uniqueN(v[fin]) == 1L) {
-    note <- .noise_single_warning(name)
   }
   new <- if (identical(noise, "standard")) {
     .noise_standard(v[fin], x)
