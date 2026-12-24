@@ -773,8 +773,10 @@ mask <- function(df,
     ))
   }
 
+  # The clone leaves as a new table: the working copy still holds the key,
+  # indices and attributes of the source.
   masque_obj(
-    synthetic = .as_owned_dt(synth),
+    synthetic = .bare_table(synth),
     recipe    = rec,
     mode      = mode,
     audit     = audit_tbl
