@@ -571,11 +571,17 @@ clone_plan <- function(m) {
   } else {
     picked$spec
   }
+  source_roles <- as.data.frame(recipe@roles)
+  df <- .controls_replay_source(df, recipe)
+  if (identical(plan@vocabulary, "source")) {
+    # The plan given to mask() still holds its defaults: fill them as mask() did.
+    source_spec <- .plan_resolve_spec(source_spec, df, source_roles, recipe)
+  }
   .check_spec_as_declared(source_spec, picked$name, recipe)
   draw <- .control_source_draw(.prop_or(recipe, "owner_key", character()), source_spec@seed, seed)
   list(
-    df = .controls_replay_source(df, recipe),
-    roles = as.data.frame(recipe@roles),
+    df = df,
+    roles = source_roles,
     spec = source_spec,
     events = if (is.null(events) && length(recipe@events)) {
       lapply(recipe@events, function(e) list(time = e$time, status = e$status))

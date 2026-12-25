@@ -61,6 +61,8 @@ clone made with 0.18.0 or earlier, make a new one.
 * The copula keeps the distribution of a column with few distinct values. A
   0/1 column with 5 per cent ones could lose them all.
 * `apply_recipe()` accepts the original table when it has row names.
+* `controls(real, plan, recipe = rec)` works with the plan you gave to
+  `mask()`, as documented. It was refused as changed.
 
 ## Other changes
 
