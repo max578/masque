@@ -59,7 +59,8 @@
 #'   are supplied, the mode the roles were proposed for is used, exactly as
 #'   in [mask()] and [mask_set()]; with no `roles`, the proposal is made for
 #'   `"null"`. The `noise` argument of [mask()] passes through `...`.
-#' @param seed Optional integer for reproducibility.
+#' @param seed `NULL` (default), an integer, or the key of an earlier recipe; see
+#'   [mask()].
 #' @param clean Hygiene mode passed to [clean_table()] (`"auto"`,
 #'   `"report"`, `"off"`).
 #' @param alias_names Hide column names; see [mask()] / [mask_set()].

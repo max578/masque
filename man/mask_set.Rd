@@ -47,7 +47,8 @@ different modes must be reconciled explicitly. Otherwise default to
 \code{"null"}. In null mode a column drawn as noise is not linked across
 tables unless it is named in \code{links}.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier bundle; see
+\code{\link[=mask]{mask()}}. Each table draws from a stream of its own derived from it.}
 
 \item{clean}{Hygiene mode passed to \code{\link[=clean_table]{clean_table()}} for every table
 (\code{"auto"}, \code{"report"}, or \code{"off"}).}

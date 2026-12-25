@@ -27,7 +27,7 @@ methods of recipes, recipe bundles, \code{masque} and \code{masque_set} objects.
 }
 \details{
 For each recipe it prints the column-name map (when names were
-aliased), every level map as \code{original -> alias}, and the seed. The
+aliased), every level map as \code{original -> alias}, and the seed or key. The
 alias labels follow the scheme described under \code{alias} in \code{\link[=mask]{mask()}}:
 \code{trt_NNN} or \verb{<col>_trt_NNN} for treatments, \verb{<col>_LNNN}, \verb{<col>_DNNN},
 \verb{<col>_INNN} and \verb{<col>_TNNN} for covariates, design columns, ids and

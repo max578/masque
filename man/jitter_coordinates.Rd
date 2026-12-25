@@ -53,7 +53,8 @@ missing.}
 A site that cannot be placed on land is set to \code{NA} on both axes, with a
 warning: masque never emits the true coordinate as though it were masked.}
 
-\item{seed}{Optional integer seed for reproducibility. The caller's RNG state
+\item{seed}{Optional integer seed for reproducibility. With \code{NULL} (default)
+every call moves the points differently. The caller's RNG state
 is preserved. Several published jitters of the same point average toward
 it: keep the seed (a \code{\link[=mask]{mask()}} recipe records it) and do not publish more
 than one jittered release of the same sites.}

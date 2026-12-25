@@ -22,6 +22,9 @@ masque_recipe <- S7::new_class(
       class   = S7::new_union(S7::class_integer, NULL),
       default = NULL
     ),
+    # The 256-bit key of a clone made without an integer seed; `seed` is then
+    # NULL. Absent before 0.18.1.
+    key = S7::new_property(class = S7::class_character, default = character()),
     roles = S7::class_data.frame,
     conditional = S7::new_property(
       class   = S7::class_logical, default = FALSE

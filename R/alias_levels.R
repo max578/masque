@@ -25,9 +25,9 @@
 #' * The permutation comes from the seeded stream, so `mask(seed = s)`
 #'   reproduces the same map. **Treat the seed as recipe-grade confidential
 #'   material**: published alongside the synthetic it re-opens the inversion
-#'   for anyone who can also reproduce the draw. `mask(seed = NULL)` gives a
-#'   fresh map on every call and is the safer setting where reproducibility
-#'   is not required.
+#'   for anyone who can also reproduce the draw, and an integer seed can be
+#'   found from the synthetic alone. `mask(seed = NULL)` draws a fresh key on
+#'   every call, and the recipe holds it for a replay.
 #' * Randomising the assignment hides the ordering, not the level
 #'   frequencies, which are preserved by design. A vocabulary whose
 #'   frequencies are known and distinct is still matchable one level at a
@@ -105,7 +105,7 @@ alias_levels <- function(x, prefix) {
   if (n <= 1L) {
     return(seq_len(n))
   }
-  sample.int(n)
+  .draw_perm(n)
 }
 
 is_aliasable_level_vector <- function(x) {

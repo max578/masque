@@ -24,7 +24,7 @@ permute_levels <- function(x) {
     if (length(lvls) <= 1L) {
       return(list(x = x, map = stats::setNames(lvls, lvls)))
     }
-    perm <- sample(lvls, length(lvls), replace = FALSE)
+    perm <- lvls[.draw_perm(length(lvls))]
     map <- stats::setNames(perm, lvls)
     out <- factor(.map_lookup(map, as.character(x)), levels = lvls)
     return(list(x = out, map = map))
@@ -34,7 +34,7 @@ permute_levels <- function(x) {
     if (length(uvals) <= 1L) {
       return(list(x = x, map = stats::setNames(uvals, uvals)))
     }
-    perm <- sample(uvals, length(uvals), replace = FALSE)
+    perm <- uvals[.draw_perm(length(uvals))]
     map <- stats::setNames(perm, uvals)
     out <- .map_lookup(map, x)
     return(list(x = out, map = map))
@@ -46,7 +46,7 @@ permute_levels <- function(x) {
     if (length(uvals) <= 1L) {
       return(list(x = x, map = stats::setNames(uvals, uvals)))
     }
-    perm <- sample(uvals, length(uvals), replace = FALSE)
+    perm <- uvals[.draw_perm(length(uvals))]
     map <- stats::setNames(perm, uvals)
     out <- x
     obs <- !is.na(x)

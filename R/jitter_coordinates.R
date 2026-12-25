@@ -130,7 +130,8 @@
 #' @param max_tries Maximum re-draws per site before giving up. Default `100`.
 #'   A site that cannot be placed on land is set to `NA` on both axes, with a
 #'   warning: masque never emits the true coordinate as though it were masked.
-#' @param seed Optional integer seed for reproducibility. The caller's RNG state
+#' @param seed Optional integer seed for reproducibility. With `NULL` (default)
+#'   every call moves the points differently. The caller's RNG state
 #'   is preserved. Several published jitters of the same point average toward
 #'   it: keep the seed (a [mask()] recipe records it) and do not publish more
 #'   than one jittered release of the same sites.
@@ -218,11 +219,7 @@ jitter_coordinates <- function(df, lat_col, lon_col,
   land_fn <- .resolve_land_fn(on_land)
 
   withr::local_preserve_seed()
-  root <- if (is.null(seed)) {
-    sample.int(.Machine$integer.max, 1L)
-  } else {
-    as.integer(.check_seed(seed))
-  }
+  root <- .resolve_seed(seed)
 
   lat <- df[[lat_col]]
   lon <- df[[lon_col]]
@@ -630,7 +627,10 @@ jitter_coordinates <- function(df, lat_col, lon_col,
   if (!n) {
     return(list(df = synth, reports = list()))
   }
-  root <- if (is.null(seed)) .sub_seeds(NULL, 1L) else seed
+  root <- .resolve_seed(seed)
+  if (.is_key(root)) {
+    root <- .sub_key(root, "coords")
+  }
   reports <- vector("list", n)
   for (i in seq_len(n)) {
     s <- specs[[i]]

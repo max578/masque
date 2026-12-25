@@ -55,7 +55,14 @@ since it is drawn over the values it holds. Kept, aliased and dropped
 columns are not re-simulated, and factor and character noise draws
 codes only, so a short lookup table of those masks in any mode.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier recipe.
+With \code{NULL} each call draws a fresh 256-bit key from the operating system,
+so two calls give two clones, whatever \code{set.seed()} was called before. The
+recipe holds the key; pass it as \code{seed} to repeat the clone
+(\code{\link[=reveal_maps]{reveal_maps()}} shows it). An integer repeats the clone for the same
+generator kind (see \code{\link[=RNGkind]{RNGkind()}}), but it can be found from the clone
+alone, and it gives away every alias map. Use one only for a clone that
+stays with the owner.}
 
 \item{clean}{Label and column-name hygiene before masking, passed to
 \code{\link[=clean_table]{clean_table()}}: one of \code{"auto"} (default - trim whitespace and
@@ -159,8 +166,9 @@ survives masking, coarsened; the recipe records the parameters and the site
 grouping it was coarsened under, and \code{\link[=apply_recipe]{apply_recipe()}} retargets to the real
 coordinates. Several published jitters of the same point average toward
 it: keep the seed, which the recipe records, and do not publish more than
-one jittered release of the same sites. A seed has 31 bits: where a clone
-shows site labels and holds two pairs at one place, it can be found by search.}
+one jittered release of the same sites. An integer seed has 31 bits: where a
+clone shows site labels and holds two pairs at one place, it can be found by
+search.}
 
 \item{events}{Optional linked time-to-event outcomes. One spec per group of
 linked events, \code{list(time = c(...), status = c(...))}, with the time and

@@ -124,7 +124,7 @@
   grp <- if (is.null(strata)) rep("all", n) else as.character(strata)
   perm <- seq_len(n)
   for (idx in split(seq_len(n), grp)) {
-    perm[idx] <- idx[sample.int(length(idx))]
+    perm[idx] <- idx[.draw_perm(length(idx))]
   }
   pattern_new <- pattern[perm]
   cell <- paste(grp, pattern_new, sep = "|")

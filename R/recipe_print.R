@@ -22,7 +22,13 @@ local(S7::method(print, masque_recipe) <- function(x, ...) {
     "*" = sprintf("Clone fidelity: %s", fidelity),
     "*" = sprintf(
       "Seed: %s",
-      if (length(x@seed) == 0L) "NULL" else "present (redacted)"
+      if (length(x@seed)) {
+        "present (redacted)"
+      } else if (length(.prop_or(x, "key", character()))) {
+        "none; key present (redacted)"
+      } else {
+        "NULL"
+      }
     ),
     "*" = sprintf("masque version: %s", x@masque_version),
     "*" = sprintf(
@@ -257,7 +263,7 @@ local({
 #' `saveRDS()` and `dput()` write the maps by design.
 #'
 #' For each recipe it prints the column-name map (when names were
-#' aliased), every level map as `original -> alias`, and the seed. The
+#' aliased), every level map as `original -> alias`, and the seed or key. The
 #' alias labels follow the scheme described under `alias` in [mask()]:
 #' `trt_NNN` or `<col>_trt_NNN` for treatments, `<col>_LNNN`, `<col>_DNNN`,
 #' `<col>_INNN` and `<col>_TNNN` for covariates, design columns, ids and
@@ -323,7 +329,20 @@ reveal_maps <- function(rec, table = NULL) {
     .reveal_one(rec@recipes[[nm]])
     cli::cli_text("")
   }
+  cli::cli_rule(left = "set")
+  .reveal_seed(rec)
   invisible(rec)
+}
+
+# Internal: print the seed or key of a recipe or bundle, if it holds one.
+.reveal_seed <- function(rec) {
+  for (what in c("seed", "key")) {
+    value <- .prop_or(rec, what, NULL)
+    if (length(value)) {
+      cli::cli_h3(what)
+      cli::cli_verbatim(paste0("  ", value))
+    }
+  }
 }
 
 # Internal: print one recipe's column-name map, level maps and seed.
@@ -341,6 +360,7 @@ reveal_maps <- function(rec, table = NULL) {
     if (is.null(rec@column_name_map) || !length(rec@column_name_map)) {
       cli::cli_alert_info("No level maps held in this recipe.")
     }
+    .reveal_seed(rec)
     return(invisible(rec))
   }
 
@@ -351,10 +371,7 @@ reveal_maps <- function(rec, table = NULL) {
     cli::cli_verbatim(lines)
   }
 
-  if (length(rec@seed)) {
-    cli::cli_h3("seed")
-    cli::cli_verbatim(sprintf("  %d", rec@seed))
-  }
+  .reveal_seed(rec)
   invisible(rec)
 }
 

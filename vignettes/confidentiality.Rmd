@@ -223,12 +223,13 @@ tables.
 
 Two limits remain, both for the data owner to manage:
 
-* **The seed is confidential material.** The permutation comes from the
-  seeded stream, so the same call with the same seed reproduces the same
-map, exactly as it reproduces the same synthetic values. Publishing the
-seed beside the synthetic lets anyone who can rerun the call recover the
-map. Keep the seed with the recipe, or pass `seed = NULL` where
-  reproducibility is not required and take a fresh map each call.
+* **An integer seed does not protect the map.** The same call with the same
+  seed reproduces the same map, and a seed can be found from the clone alone
+  by trying each one. Leave `seed` at its default for any clone that leaves
+  the owner. Each call then draws a fresh 256-bit key, and the maps are drawn
+  separately from the numeric values. The recipe holds the key, and
+  `mask(seed = )` accepts it, so the owner can repeat the clone. The key is as
+  confidential as the maps.
 * **Frequencies are not hidden.** Aliasing is a bijection on labels: the
   count of each level is unchanged by design, because the design footprint
   is what makes the clone useful. A vocabulary whose level counts are

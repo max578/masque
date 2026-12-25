@@ -39,7 +39,8 @@
 #'   different modes must be reconciled explicitly. Otherwise default to
 #'   `"null"`. In null mode a column drawn as noise is not linked across
 #'   tables unless it is named in `links`.
-#' @param seed Optional integer for reproducibility.
+#' @param seed `NULL` (default), an integer, or the key of an earlier bundle; see
+#'   [mask()]. Each table draws from a stream of its own derived from it.
 #' @param clean Hygiene mode passed to [clean_table()] for every table
 #'   (`"auto"`, `"report"`, or `"off"`).
 #' @param alias_names Hide column names. `FALSE` (default) keeps them;
@@ -212,13 +213,10 @@ mask_set <- function(input,
   # Link detection -> shared alias maps. `.build_shared_maps()` fills each
   # group's `$map` and indexes the maps by table for the mask() calls.
   link_groups <- .resolve_links(tables, roles, links, mode)
-  built <- if (is.null(seed)) {
-    .build_shared_maps(tables, roles, link_groups, mode)
-  } else {
-    with_rng_state(
-      .link_seed(seed), .build_shared_maps(tables, roles, link_groups, mode)
-    )
-  }
+  seed <- .resolve_seed(seed)
+  built <- with_rng_state(
+    .link_seed(seed), .build_shared_maps(tables, roles, link_groups, mode)
+  )
   link_groups <- built$groups
   .warn_tables_not_linked(link_groups)
   shared_by_table <- built$shared_by_table
@@ -234,13 +232,17 @@ mask_set <- function(input,
   audits <- vector("list", length(tables))
   names(recipes) <- names(synth_tables) <- names(audits) <- table_names
 
+  # Each table draws from a stream of its own.
+  table_seeds <- .table_seeds(seed, table_names)
+  names(table_seeds) <- table_names
+
   for (nm in table_names) {
     aln <- .table_alias_names(alias_names, names(tables[[nm]]), linked_cols)
     m <- mask(
       conformed[[nm]] %||% tables[[nm]],
       roles = roles[[nm]],
       mode = mode,
-      seed = seed,
+      seed = table_seeds[[nm]],
       alias_names = aln,
       conditional = conditional,
       ladder = ladder,
@@ -265,6 +267,8 @@ mask_set <- function(input,
     masque_version = as.character(utils::packageVersion("masque")),
     created_at     = Sys.time(),
     mode           = mode,
+    seed           = if (is.integer(seed)) seed,
+    key            = if (is.character(seed)) seed else character(),
     recipes        = recipes,
     links          = link_record,
     info           = info

@@ -107,7 +107,14 @@
 #'   since it is drawn over the values it holds. Kept, aliased and dropped
 #'   columns are not re-simulated, and factor and character noise draws
 #'   codes only, so a short lookup table of those masks in any mode.
-#' @param seed Optional integer for reproducibility.
+#' @param seed `NULL` (default), an integer, or the key of an earlier recipe.
+#'   With `NULL` each call draws a fresh 256-bit key from the operating system,
+#'   so two calls give two clones, whatever `set.seed()` was called before. The
+#'   recipe holds the key; pass it as `seed` to repeat the clone
+#'   ([reveal_maps()] shows it). An integer repeats the clone for the same
+#'   generator kind (see [RNGkind()]), but it can be found from the clone
+#'   alone, and it gives away every alias map. Use one only for a clone that
+#'   stays with the owner.
 #' @param clean Label and column-name hygiene before masking, passed to
 #'   [clean_table()]: one of `"auto"` (default - trim whitespace and
 #'   report near-duplicate labels), `"report"` (report only), or `"off"`
@@ -207,8 +214,9 @@
 #'   grouping it was coarsened under, and [apply_recipe()] retargets to the real
 #'   coordinates. Several published jitters of the same point average toward
 #'   it: keep the seed, which the recipe records, and do not publish more than
-#'   one jittered release of the same sites. A seed has 31 bits: where a clone
-#'   shows site labels and holds two pairs at one place, it can be found by search.
+#'   one jittered release of the same sites. An integer seed has 31 bits: where a
+#'   clone shows site labels and holds two pairs at one place, it can be found by
+#'   search.
 #' @param events Optional linked time-to-event outcomes. One spec per group of
 #'   linked events, `list(time = c(...), status = c(...))`, with the time and
 #'   status columns listed in the order the events occur; pass several specs
@@ -354,6 +362,7 @@ mask <- function(df,
 
   # Undo any RNG change made inside mask() on exit, whichever path made it.
   withr::local_preserve_seed()
+  seed <- .resolve_seed(seed)
 
   # A plan fills the arguments the call leaves out.
   plan <- NULL
@@ -663,7 +672,7 @@ mask <- function(df,
       masque_version  = as.character(utils::packageVersion("masque")),
       created_at      = Sys.time(),
       mode            = mode,
-      seed            = if (is.null(seed)) NULL else as.integer(seed),
+      seed            = if (is.integer(seed)) seed,
       roles           = .strip_roles_provenance(as.data.frame(roles)),
       conditional     = conditional,
       conditioning_used = conditioning_used,
@@ -734,7 +743,8 @@ mask <- function(df,
     masque_version    = as.character(utils::packageVersion("masque")),
     created_at        = Sys.time(),
     mode              = mode,
-    seed              = if (is.null(seed)) NULL else as.integer(seed),
+    seed              = if (is.integer(seed)) seed,
+    key               = if (is.character(seed)) seed else character(),
     roles             = .strip_roles_provenance(as.data.frame(roles)),
     conditional       = conditional,
     ladder            = ladder,

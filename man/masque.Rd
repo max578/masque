@@ -48,7 +48,8 @@ are supplied, the mode the roles were proposed for is used, exactly as
 in \code{\link[=mask]{mask()}} and \code{\link[=mask_set]{mask_set()}}; with no \code{roles}, the proposal is made for
 \code{"null"}. The \code{noise} argument of \code{\link[=mask]{mask()}} passes through \code{...}.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier recipe; see
+\code{\link[=mask]{mask()}}.}
 
 \item{clean}{Hygiene mode passed to \code{\link[=clean_table]{clean_table()}} (\code{"auto"},
 \code{"report"}, \code{"off"}).}
