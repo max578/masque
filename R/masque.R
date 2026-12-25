@@ -270,7 +270,7 @@ masque <- function(input,
   } else {
     sprintf("Proposed masking plan - table '%s'", label)
   }
-  cli::cli_h2(hdr)
+  cli::cli_h2(.cli_literal(hdr))
   cli::cli_verbatim(utils::capture.output(print(roles[, intersect(
     c("col", "role", "action", "kind"), names(roles)
   )])))

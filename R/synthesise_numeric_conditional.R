@@ -32,12 +32,16 @@
 #'   non-empty rows are pooled into the global fallback stratum. Defaults
 #'   to `5L`; a stratum of one or two rows cannot support an empirical
 #'   marginal, let alone a copula.
+#' @param protect Logical. When `TRUE` (the shareable modes), a stratum's column
+#'   with fewer than `min_stratum` observed values is drawn from the whole
+#'   column instead, the fallback stratum included.
 #'
 #' @returns A data frame with the same column names, types, and row order
 #'   as `x_num`, holding the stratified synthetic values.
 #' @keywords internal
 #' @noRd
-synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L) {
+synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
+                                          protect = FALSE) {
   if (!is.data.frame(x_num)) {
     cli::cli_abort("`x_num` must be a data frame.")
   }
@@ -59,6 +63,13 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L) {
     rows <- which(grp == g)
     block <- x_num[rows, , drop = FALSE]
     synth_block <- synthesise_numeric_local(block, n = length(rows))
+    thin <- if (protect) .thin_cols(block, min_stratum)
+    # Joint over the thin columns, so they keep their relation to each other.
+    if (length(thin)) {
+      synth_block[thin] <- synthesise_numeric_local(
+        .cols(x_num, thin), n = length(rows)
+      )
+    }
     for (col in names(out)) {
       out[[col]][rows] <- synth_block[[col]]
     }
@@ -73,6 +84,31 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L) {
   }
 
   out
+}
+
+# Internal: columns of a stratum holding some observed values, but fewer than
+# `min_stratum`: a draw from them would be one of those values.
+.thin_cols <- function(block, min_stratum) {
+  n_obs <- vapply(block, function(x) sum(!is.na(x)), integer(1L))
+  names(block)[n_obs > 0L & n_obs < min_stratum]
+}
+
+# Internal: the text saying which columns lost strata to that rule, or NULL.
+.sparse_strata_message <- function(x_num, groups, min_stratum) {
+  grp <- .resolve_strata(groups, min_stratum)$strata
+  thin <- table(unlist(lapply(split(seq_along(grp), grp), function(rows) {
+    .thin_cols(x_num[rows, , drop = FALSE], min_stratum)
+  })))
+  if (!length(thin)) {
+    return(NULL)
+  }
+  sprintf(
+    paste0(
+      "conditional clone: strata with fewer than %d observed values were ",
+      "drawn from the whole column (%s)."
+    ),
+    min_stratum, paste(sprintf("%s: %d", names(thin), thin), collapse = ", ")
+  )
 }
 
 # Internal: per-row stratum key from the treatment and retained design

@@ -78,11 +78,21 @@
     return(list())
   }
 
-  lapply(unique(grain_of), function(i) {
+  # Units with a value, per column. A column short of the floor forms a group of
+  # its own, so it does not take the others to row level with it.
+  n_obs <- vapply(names(grain_of), function(cl) {
+    gid <- .unit_id(df, units[[grain_of[[cl]]]])
+    data.table::uniqueN(gid[!is.na(df[[cl]])])
+  }, integer(1L))
+  short <- n_obs < .MIN_STRATUM
+  key <- unique(data.frame(i = grain_of, short = short, row.names = NULL))
+  lapply(seq_len(nrow(key)), function(k) {
+    mine <- grain_of == key$i[k] & short == key$short[k]
     list(
-      unit        = units[[i]],
-      cols        = names(grain_of)[grain_of == i],
-      n_units     = n_groups[[i]],
+      unit        = units[[key$i[k]]],
+      cols        = names(grain_of)[mine],
+      n_units     = n_groups[[key$i[k]]],
+      n_observed  = min(n_obs[mine]),
       synthesised = "unit",
       reason      = ""
     )
@@ -109,17 +119,17 @@
         cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_units,
         if (length(g$cols) > 1L) "were" else "was"
       ))
-    } else if (.shareable_mode(mode) && g$n_units < .MIN_STRATUM &&
+    } else if (.shareable_mode(mode) && g$n_observed < .MIN_STRATUM &&
       !.all_noise(g$cols, roles)) {
       g$synthesised <- "row"
       g$reason <- sprintf("fewer than %d units", .MIN_STRATUM)
       msg <- sprintf(
         paste0(
-          "%s %s constant within %s, which has %d units, fewer than %d: ",
+          "%s %s constant within %s, which has %d units with a value, fewer than %d: ",
           "resampling that few real values would disclose them, so %s ",
           "synthesised row by row and the clone does not keep that grain."
         ),
-        cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_units,
+        cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_observed,
         .MIN_STRATUM, if (length(g$cols) > 1L) "they were" else "it was"
       )
       warning(warningCondition(msg, class = "masque_grain_small_units"))

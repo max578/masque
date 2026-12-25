@@ -99,6 +99,10 @@ synthesise_numeric_local <- function(
     }
   }
 
+  # Ties shrink the variance of the normal scores, and pnorm() below reads a
+  # standard normal, so each column is scaled back to variance 1.
+  sigma <- stats::cov2cor(sigma)
+
   Z_new <- matrix(stats::rnorm(n * p), nrow = n) %*% .chol_safe(sigma)
   U_new <- stats::pnorm(Z_new)
 

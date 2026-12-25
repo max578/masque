@@ -232,7 +232,7 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
   cli::cli_h1(if (is.null(table)) {
     sprintf("masque audit (mode = %s)", mode)
   } else {
-    sprintf("masque audit: table %s (mode = %s)", table, mode)
+    sprintf("masque audit: table %s (mode = %s)", .cli_literal(table), mode)
   })
 
   n_high <- sum(audit$leakage_class == "high")
@@ -263,9 +263,9 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
         rows$role[i], rows$col[i], rows$notes[i]
       )
       switch(cls,
-        high   = cli::cli_alert_danger(line),
-        medium = cli::cli_alert_warning(line),
-        low    = cli::cli_alert_info(line)
+        high   = cli::cli_alert_danger(.cli_literal(line)),
+        medium = cli::cli_alert_warning(.cli_literal(line)),
+        low    = cli::cli_alert_info(.cli_literal(line))
       )
     }
   }
@@ -282,9 +282,9 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
         joint$notes[i]
       )
       switch(joint$leakage_class[i],
-        high   = cli::cli_alert_danger(line),
-        medium = cli::cli_alert_warning(line),
-        cli::cli_alert_info(line)
+        high   = cli::cli_alert_danger(.cli_literal(line)),
+        medium = cli::cli_alert_warning(.cli_literal(line)),
+        cli::cli_alert_info(.cli_literal(line))
       )
     }
   }

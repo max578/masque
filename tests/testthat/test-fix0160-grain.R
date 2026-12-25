@@ -294,17 +294,18 @@ test_that("fewer than five units in collaborate mode fall back to rows", {
   expect_identical(.fx_distinct_by(synthetic(m_l)$aet, df$trial), rep(1L, 4))
 })
 
-test_that("grain = FALSE is the row-level clone of masque 0.15", {
-  # Base 12ead24 digests; collaborate re-taken after the jitter clip went.
+test_that("grain = FALSE is the recorded row-level clone", {
+  # Re-taken in 0.18.1, when the copula was scaled to variance 1. Without that
+  # line the 0.18.0 digests held.
   base <- c(
     local_FALSE =
-      "65154f4d80860124e54c67e3fcccc934d3757823dac158f5d2dda8ac98764601",
+      "8fedb43a59df8178fa8b65a9bc3210672123bd7784c97ed19ff63e73dd5912a5",
     local_TRUE =
-      "73d686ac8878aa5b73cddb8bfed9d29a5151cd582316206e00d496d74da2307e",
+      "9d52e303d24704a527a956ea1f0e3a8d77ddad555ff0362a4493fd74fea32d71",
     collaborate_FALSE =
-      "a14edc6096ebd4e41aee38b4bf105fa085423a0ffd7f0a907f7af243ef59a6fc",
+      "b489114ed880f8f1be30ecf5176ab6352ec1f18396a041c85ed7e2524ae1f970",
     collaborate_TRUE =
-      "d5cae870dc9308415ce59945dc98bc00998fdb882bfffe243f10c1848f5022ba"
+      "2bb1433d1e3be76fd98e8f01cda3e2b8231d6df75227b47c8804aabf5f2cc928"
   )
   df <- .fx_met()
   for (cb in .fx_combos) {

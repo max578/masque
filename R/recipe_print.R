@@ -99,7 +99,7 @@ local(S7::method(print, masque_recipe) <- function(x, ...) {
 
   if (length(x@warnings)) {
     cli::cli_h2("Warnings")
-    for (w in x@warnings) cli::cli_alert_warning(w)
+    for (w in x@warnings) cli::cli_alert_warning(.cli_literal(w))
   }
 
   cli::cli_text("")
@@ -365,7 +365,7 @@ reveal_maps <- function(rec, table = NULL) {
   }
 
   for (col in names(rec@level_maps)) {
-    cli::cli_h3(col)
+    cli::cli_h3(.cli_literal(col))
     map <- rec@level_maps[[col]]
     lines <- sprintf("  %s  ->  %s", names(map), unname(map))
     cli::cli_verbatim(lines)

@@ -79,19 +79,20 @@ test_that("a table with no grained column clones as with grain = FALSE", {
   }
 })
 
-test_that("on the recording platform the clones match the 0.16.0 base", {
+test_that("on the recording platform the clones match their recorded digests", {
   skip_on_cran()
   skip_unless_digest_platform()
-  # Base 12ead24 digests; collaborate re-taken after the jitter clip went.
+  # Re-taken in 0.18.1, when the copula was scaled to variance 1. Without that
+  # line the 0.18.0 digests held.
   base <- c(
     local_FALSE =
-      "ba60bae634f27d436a003f1ab22bc4146a77e64aea643d9716349d0325499097",
+      "af9117d3adfbe36d9629f506bece9b4ca0cc3b8d743d1060790d46456b0a63da",
     local_TRUE =
-      "50992aff8e147e21a46c7aeee0276b2e3a47e140a67998d679a3869ecbc24b52",
+      "a931290be2a5a6d2a464fc21c6f8670e0345f606b4ddb6438380654926d70bf4",
     collaborate_FALSE =
-      "816c6e8d7c466a000bed73c43b4b5d4a2a7c70a252e70c79d7a670d99f7ad0a8",
+      "b66f6088b0fb844416073c62f608e9c056481fcceb7565d036f38162b5e11dbb",
     collaborate_TRUE =
-      "de986487ca13bd4e9e76d2eed909d7925bd5dcf7a0c81dabc0aafcd582121d4b"
+      "0fa4227512cbeb08c4640585fc3ed1eafe21b9ce484c0adb1a1e2792b78fc006"
   )
   df <- .repro_fixture()
   for (mode in c("local", "collaborate")) {

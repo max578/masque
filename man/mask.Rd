@@ -102,7 +102,9 @@ replicated factorial that rung holds one row per cell, which is too
 thin to synthesise. The ladder then drops design columns, in the order
 set by \code{ladder}, until the cells hold at least five rows; treatment
 columns are never dropped. Whatever remains below that floor is pooled
-into a global fallback. The rung reached is recorded on the recipe as
+into a global fallback. In null and collaborate mode a column with fewer
+than five observed values in a stratum is drawn from the whole column
+there, with a \code{masque_conditional_sparse} warning. The rung reached is recorded on the recipe as
 \code{conditioning_used}, the columns given up as \code{conditioning_dropped},
 the pooled share as \code{fallback_frac}, and any coarsening or residual
 pooling raises a classed \code{masque_conditional_degraded} warning --

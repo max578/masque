@@ -515,6 +515,7 @@ jitter_coordinates <- function(df, lat_col, lon_col,
     if (is.null(spec[["lat"]]) || is.null(spec[["lon"]])) {
       cli::cli_abort("Each `coords` entry needs `lat` and `lon` column names.")
     }
+    .check_coord_keys(spec)
     for (cn in c(spec[["lat"]], spec[["lon"]])) {
       if (!cn %in% names(df)) {
         cli::cli_abort("Coordinate column {.field {cn}} not found in `df`.")
@@ -549,6 +550,21 @@ jitter_coordinates <- function(df, lat_col, lon_col,
 
 # Normalise one spec's `by`. NULL: identical coordinate; FALSE (also the text
 # "FALSE" left by c()): per row; character: site columns in the original.
+# A misspelt key would leave a default in place, so the masking could be weaker
+# than the caller asked for.
+.check_coord_keys <- function(spec) {
+  known <- c("lat", "lon", "by", "method", "min_km", "max_km", "sd_km", "on_land")
+  given <- names(spec) %||% rep("", length(spec))
+  unknown <- setdiff(given, known)
+  if (length(unknown)) {
+    unknown[!nzchar(unknown)] <- "<unnamed>"
+    cli::cli_abort(c(
+      "{cli::qty(length(unknown))}Unknown key{?s} in a `coords` entry: {.val {unknown}}.",
+      i = "Known keys: {.val {known}}."
+    ), class = c("masque_bad_coords_refusal", "orchestra_refusal"))
+  }
+}
+
 .normalise_coord_by <- function(by, df) {
   if (is.null(by)) {
     return(NULL)

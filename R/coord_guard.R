@@ -30,7 +30,7 @@
     return(invisible(NULL))
   }
 
-  named <- kept[matches_pattern(kept, COORD_NAME_PATTERN)]
+  named <- kept[.is_coord_name(kept)]
   shaped <- setdiff(.coordinate_shaped_pairs(df, kept), named)
 
   if (length(named) && !isTRUE(allow)) {
@@ -89,13 +89,6 @@
   }
   invisible(NULL)
 }
-
-# Column names that assert a coordinate. Narrower than PII_PATTERN, which also
-# catches contact and identity fields that are not positions.
-COORD_NAME_PATTERN <- paste0(
-  "(gps|latitude|longitude|\\blat\\b|\\blon(g)?\\b|easting|northing|",
-  "\\butm\\b|wgs ?84|decimal_?(lat|lon))"
-)
 
 # Numeric columns that look like a coordinate pair by value: two or more
 # non-integer columns in range for their axis, with four or more decimals.

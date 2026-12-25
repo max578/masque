@@ -68,7 +68,7 @@ local(S7::method(print, masque_set) <- function(x, ...) {
     for (lk in x@recipe@links) {
       cli::cli_li(sprintf(
         "{.val %s} shared across {.val %s}",
-        lk$name, paste(lk$tables, collapse = ", ")
+        .cli_literal(lk$name), .cli_literal(paste(lk$tables, collapse = ", "))
       ))
     }
   }
@@ -113,7 +113,7 @@ local(S7::method(print, masque_recipe_set) <- function(x, ...) {
     for (lk in x@links) {
       cli::cli_li(sprintf(
         "{.val %s} shared across {.val %s}",
-        lk$name, paste(lk$tables, collapse = ", ")
+        .cli_literal(lk$name), .cli_literal(paste(lk$tables, collapse = ", "))
       ))
     }
   }

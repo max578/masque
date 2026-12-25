@@ -151,7 +151,9 @@
 #'   thin to synthesise. The ladder then drops design columns, in the order
 #'   set by `ladder`, until the cells hold at least five rows; treatment
 #'   columns are never dropped. Whatever remains below that floor is pooled
-#'   into a global fallback. The rung reached is recorded on the recipe as
+#'   into a global fallback. In null and collaborate mode a column with fewer
+#'   than five observed values in a stratum is drawn from the whole column
+#'   there, with a `masque_conditional_sparse` warning. The rung reached is recorded on the recipe as
 #'   `conditioning_used`, the columns given up as `conditioning_dropped`,
 #'   the pooled share as `fallback_frac`, and any coarsening or residual
 #'   pooling raises a classed `masque_conditional_degraded` warning --
@@ -767,7 +769,7 @@ mask <- function(df,
     noise             = noise,
     warnings          = warnings_acc,
     content_fp        = .content_fingerprint(df),
-    integrity_fp      = digest::digest(is.na(df), algo = "sha256")
+    integrity_fp      = .na_fingerprint(df)
   )
   if (!is.null(plan)) {
     rec@owner_key <- .new_owner_key()
@@ -927,8 +929,18 @@ mask <- function(df,
           x_num - shift, conditional_report$groups, shifts$inflate
         ),
         conditional_report$groups,
-        min_stratum = .MIN_STRATUM
+        min_stratum = .MIN_STRATUM,
+        protect = .shareable_mode(mode)
       )
+      if (.shareable_mode(mode)) {
+        msg <- .sparse_strata_message(
+          x_num, conditional_report$groups, .MIN_STRATUM
+        )
+        if (!is.null(msg)) {
+          warning(warningCondition(msg, class = "masque_conditional_sparse"))
+          warnings <- c(warnings, msg)
+        }
+      }
       # Whole-valued columns are rounded in their own storage class; the range
       # is left alone, since clipping stacks cells on the real extremes.
       for (col in names(x_num_new)) {
@@ -1108,51 +1120,65 @@ mask <- function(df,
 .MIN_STRATUM <- 5L
 
 # Internal: below .MIN_STRATUM rows a re-simulated column is the original
-# resampled, and a noise column's summary is close to the values themselves.
+# resampled, and a noise column's summary is close to the values themselves. A
+# scrambled column with that few observed values is the same in a longer table.
 # Null and collaborate refuse, local warns; returns the recipe line.
 .check_row_floor <- function(df, roles, mode, events = list()) {
   n <- nrow(df)
+  measured <- !roles$role %in% c("treatment", "design")
+  scrambled <- roles$action == "scramble" & measured & roles$kind %in%
+    c(.numeric_kinds(), .categorical_kinds(), .date_kinds())
   if (n >= .MIN_STRATUM) {
-    return(character())
+    n_obs <- vapply(
+      roles$col[scrambled], function(cl) sum(!is.na(df[[cl]])), integer(1L)
+    )
+    resim <- names(n_obs)[n_obs > 0L & n_obs < .MIN_STRATUM]
+    lead <- paste0(
+      "{.field {resim}} {cli::qty(length(resim))}{?has/have} fewer than ",
+      "{(.MIN_STRATUM)} observed values and would be re-simulated."
+    )
+    said <- sprintf(
+      "%s: fewer than %d observed values",
+      paste(resim, collapse = ", "), .MIN_STRATUM
+    )
+  } else {
+    # Factor and character noise draws codes uniformly and discloses nothing;
+    # a logical is drawn over the values it holds, so it counts.
+    noise <- roles$action == "noise" & measured &
+      roles$kind %in% c(.numeric_kinds(), .date_kinds(), "logical")
+    resim <- unique(c(roles$col[scrambled | noise], unlist(lapply(
+      events, function(s) c(s$time, s$status)
+    ))))
+    lead <- paste0(
+      "{.arg df} has {n} row{?s}, fewer than {(.MIN_STRATUM)}, and ",
+      "{.field {resim}} would be re-simulated."
+    )
+    said <- sprintf(
+      "df has %d row%s, fewer than %d", n, if (n == 1L) "" else "s", .MIN_STRATUM
+    )
   }
-  # Factor and character noise draws codes uniformly and discloses nothing;
-  # a logical is drawn over the values it holds, so it counts.
-  resim <- roles$col[
-    ((roles$action == "scramble" &
-      roles$kind %in%
-        c(.numeric_kinds(), .categorical_kinds(), .date_kinds())) |
-      (roles$action == "noise" &
-        roles$kind %in% c(.numeric_kinds(), .date_kinds(), "logical"))) &
-      !roles$role %in% c("treatment", "design")
-  ]
-  resim <- unique(c(resim, unlist(lapply(events, function(s) {
-    c(s$time, s$status)
-  }))))
   if (!length(resim)) {
     return(character())
   }
   if (.shareable_mode(mode)) {
     cli::cli_abort(c(
-      paste0(
-        "{.arg df} has {n} row{?s}, fewer than {(.MIN_STRATUM)}, and ",
-        "{.field {resim}} would be re-simulated."
-      ),
+      lead,
       x = paste0(
         "A re-simulated column this short is the original values resampled, ",
         "so a clone meant to be shared would disclose them."
       ),
       i = paste0(
         "Keep, alias or drop {cli::qty(length(resim))}{?that column/those ",
-        "columns}, or mask a table of at least {(.MIN_STRATUM)} rows."
+        "columns}, or mask a table that holds more of them."
       )
     ), class = c("masque_too_few_rows_refusal", "orchestra_refusal"))
   }
   msg <- sprintf(
     paste0(
-      "df has %d row%s, fewer than %d, so re-simulating %s resamples the ",
+      "%s, so re-simulating %s resamples the ",
       "original values; the clone is for owner development only."
     ),
-    n, if (n == 1L) "" else "s", .MIN_STRATUM, paste(resim, collapse = ", ")
+    said, paste(resim, collapse = ", ")
   )
   warning(warningCondition(msg, class = "masque_too_few_rows"))
   msg

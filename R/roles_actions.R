@@ -67,7 +67,7 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
     }
   }
 
-  mode <- attr(roles, "mode") %||% "local"
+  mode <- attr(roles, "mode") %||% "null"
   pa <- attr(roles, "proposed_actions")
   idx <- match(cols, roles$col)
   if (!is.null(role)) {
@@ -396,7 +396,7 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
       }
       action2[i] <- "keep"
     } else if (r == "ignore") {
-      role2[i] <- if (matches_pattern(roles$col[i], ID_PATTERN)) {
+      role2[i] <- if (.is_id_name(roles$col[i])) {
         "id"
       } else if (k %in% c("character", "factor")) {
         "text"

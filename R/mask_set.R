@@ -588,7 +588,7 @@ mask_set <- function(input,
   for (g in link_groups) {
     cli::cli_li(sprintf(
       "{.val %s} shared across {.val %s} - aliased consistently",
-      g$name, paste(g$tables, collapse = ", ")
+      .cli_literal(g$name), .cli_literal(paste(g$tables, collapse = ", "))
     ))
   }
 }

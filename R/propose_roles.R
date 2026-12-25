@@ -191,7 +191,7 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
 # Notes each column mask() would synthesise once per design unit.
 .note_grain <- function(roles, df, mode) {
   for (g in .detect_grain(df, roles)) {
-    if (.shareable_mode(mode) && g$n_units < .MIN_STRATUM &&
+    if (.shareable_mode(mode) && g$n_observed < .MIN_STRATUM &&
       !.all_noise(g$cols, roles)) {
       next
     }
@@ -354,7 +354,7 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
 # Internal: classify a single column and return a single-row data.frame.
 classify_one_column <- function(nm, x, mode = "local") {
   kind <- col_kind(x)
-  is_pii <- matches_pattern(nm, PII_PATTERN)
+  is_pii <- .is_pii_name(nm)
   collab <- identical(mode, "collaborate")
   null <- identical(mode, "null")
 
@@ -387,7 +387,7 @@ classify_one_column <- function(nm, x, mode = "local") {
         "preserved. Use keep to leave untouched."
       )
     }
-  } else if (matches_pattern(nm, ID_PATTERN)) {
+  } else if (.is_id_name(nm)) {
     role <- "id"
     action <- .default_action(role, kind, mode)
     notes <- if (null) {
@@ -506,10 +506,41 @@ DESIGN_PATTERN <- paste0(
 TREATMENT_PATTERN <- "(treatment|^variety|^cultivar|genotype|^trt|^dose$)"
 OUTCOME_PATTERN <- "(^(grain[ ._]?)?yield([ ._].*)?$|^response$|^outcome$)"
 PII_PATTERN <- paste0(
-  "(contact|email|phone|address|gps|latitude|longitude|\\blat\\b|",
-  "\\blon\\b|postcode|postal|^zip|ssn|dob|birthdate|password|secret|",
-  "api[_-]?key|owner|farmer|operator|customer)"
+  "(contact|email|phone|address|postcode|postal|^zip|ssn|dob|",
+  "birth_?(date|day)|date_of_birth|medicare|^mobile(_(no|number|phone))?$|",
+  "password|secret|api[_-]?key|owner|farmer|operator|customer)"
 )
+# Read on .name_words(). `long` counts only at the end of a name or before a
+# unit, so `long_term_yield` is not a coordinate. `x`, `y` and `coord_x` are
+# left out: field layouts use them for plot positions.
+COORD_NAME_PATTERN <- paste0(
+  "(gps|latitude|longitude|easting|northing|geohash|",
+  "(^|_)(lat|lon|lng|(lat|lon|long)(deg|dd)|utm[enxy]?|wgs)(_|$)|",
+  "(^|_)long(_(deg|dd|dms|dec|decimal|[0-9]+))?$)"
+)
+
+# A name in lower case with one underscore between its words: a change from
+# letter to digit or from lower to upper case starts a word.
+.name_words <- function(nm) {
+  x <- gsub("([a-z0-9])([A-Z])", "\\1_\\2", nm, perl = TRUE)
+  x <- gsub("([A-Za-z])([0-9])", "\\1_\\2", x, perl = TRUE)
+  x <- gsub("([0-9])([A-Za-z])", "\\1_\\2", x, perl = TRUE)
+  tolower(gsub("[^[:alnum:]]+", "_", x))
+}
+
+.is_coord_name <- function(nm) {
+  matches_pattern(.name_words(nm), COORD_NAME_PATTERN)
+}
+
+.is_id_name <- function(nm) {
+  matches_pattern(nm, ID_PATTERN) | matches_pattern(.name_words(nm), ID_PATTERN)
+}
+
+# Personal data by name, a position included.
+.is_pii_name <- function(nm) {
+  matches_pattern(nm, PII_PATTERN) |
+    matches_pattern(.name_words(nm), PII_PATTERN) | .is_coord_name(nm)
+}
 
 matches_pattern <- function(nm, pat) {
   grepl(pat, nm, ignore.case = TRUE, perl = TRUE)

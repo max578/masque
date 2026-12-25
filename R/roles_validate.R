@@ -207,7 +207,7 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
         "{cli::qty(length(problems))}Incompatible role, action and kind ",
         "combination{?s}:"
       ),
-      problems
+      .cli_literal(problems)
     ))
   }
 
@@ -284,7 +284,7 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
         "Re-resolved default actions for mode {.val {mode}} ",
         "(explicit edits always win):"
       ),
-      changed
+      .cli_literal(changed)
     ))
   }
   roles

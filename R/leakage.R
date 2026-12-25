@@ -32,7 +32,8 @@
     role <- rec@roles$role[i]
     kind <- rec@roles$kind[i]
     action <- if (has_action) rec@roles$action[i] else NA_character_
-    pii <- isTRUE(rec@roles$pii_suspected[i])
+    # A roles table without the flag is graded by name.
+    pii <- isTRUE((rec@roles$pii_suspected %||% .is_pii_name(rec@roles$col))[i])
 
     in_synth <- col %in% names(synth)
     map <- rec@level_maps[[col]]

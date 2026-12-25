@@ -771,6 +771,7 @@ read_plan <- function(path) {
 
 .plan_to_list <- function(plan) {
   r <- plan@roles
+  pii <- r$pii_suspected %||% .is_pii_name(r$col)
   coords <- lapply(plan@coords, function(s) {
     s <- as.list(s)
     if (any(vapply(s, is.function, logical(1L)))) {
@@ -787,7 +788,13 @@ read_plan <- function(path) {
     grain = plan@grain,
     alias_names = as.list(plan@alias_names),
     roles = lapply(seq_len(nrow(r)), function(i) {
-      list(col = r$col[i], role = r$role[i], action = r$action[i], kind = r$kind[i])
+      c(
+        list(col = r$col[i], role = r$role[i], action = r$action[i], kind = r$kind[i]),
+        # The analyst's plan shows an alias, which must not say what it hides.
+        if (identical(plan@vocabulary, "source")) {
+          list(pii_suspected = pii[i])
+        }
+      )
     }),
     coords = coords,
     events = lapply(plan@events, function(e) {
@@ -826,6 +833,10 @@ read_plan <- function(path) {
     role = vapply(x$roles, function(r) as.character(r$role), character(1L)),
     action = vapply(x$roles, function(r) as.character(r$action), character(1L)),
     kind = vapply(x$roles, function(r) as.character(r$kind), character(1L)),
+    # A file from before 0.18.1 holds no flag.
+    pii_suspected = vapply(x$roles, function(r) {
+      isTRUE(r$pii_suspected %||% .is_pii_name(r$col))
+    }, logical(1L)),
     stringsAsFactors = FALSE
   )
   attr(roles, "mode") <- x$mode
