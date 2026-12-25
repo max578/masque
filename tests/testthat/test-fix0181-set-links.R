@@ -268,3 +268,70 @@ test_that("a key drawn as noise beside a coded one is named in a warning", {
   r$plots <- set_role(r$plots, "site", role = "covariate", action = "noise")
   expect_no_warning(mask_set(tabs, roles = r, seed = 1L, quiet = TRUE))
 })
+
+# Two tables keyed by `grower`, a personal name, or by another name.
+key_pair <- function(key = "grower") {
+  tabs <- list(
+    a = data.frame(k = rep(link_sites, 3L), y = round(sin(1:36), 3)),
+    b = data.frame(k = link_sites, area = 50 + 3 * seq_len(12L))
+  )
+  lapply(tabs, function(x) stats::setNames(x, c(key, names(x)[2L])))
+}
+
+test_that("a shared column the owner drops is dropped from every table", {
+  tabs <- key_pair()
+  for (mode in c("null", "collaborate", "local")) {
+    r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
+    r <- lapply(r, set_role, "grower", action = "drop")
+    m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE)
+    expect_identical(lapply(synthetic(m), names), list(a = "y", b = "area"), label = mode)
+    expect_length(recipe(m)@links, 0L)
+    expect_identical(recipe(m)@recipes$a@roles$action[1L], "drop")
+    # An edit of the table counts as well as set_role().
+    r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
+    r <- lapply(r, function(x) {
+      x$action[1L] <- "drop"
+      x
+    })
+    m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE)
+    expect_identical(lapply(synthetic(m), names), list(a = "y", b = "area"), label = mode)
+  }
+})
+
+test_that("a drop in one table leaves the link between the others", {
+  tabs <- c(key_pair(), list(c = key_pair()$b))
+  r <- lapply(tabs, function(x) {
+    set_role(propose_roles(x, detect = FALSE), "grower", role = "design", action = "alias")
+  })
+  r$c <- set_role(r$c, "grower", action = "drop")
+  expect_no_warning(m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE))
+  expect_identical(recipe(m)@links[[1L]]$tables, c("a", "b"))
+  expect_identical(names(synthetic(m)$c), "area")
+})
+
+test_that("a column dropped for its personal name is not kept by a link", {
+  tabs <- key_pair("farmer")
+  m <- mask_set(tabs, seed = 1L, quiet = TRUE)
+  expect_identical(lapply(synthetic(m), names), list(a = "y", b = "area"))
+  # Naming it in `links` asks for the codes.
+  n <- suppressWarnings(
+    mask_set(tabs, seed = 1L, quiet = TRUE, links = "farmer"),
+    classes = "masque_high_leakage"
+  )
+  expect_true("farmer" %in% names(synthetic(n)$b))
+  expect_length(recipe(n)@links, 1L)
+})
+
+test_that("a noise table that shares nothing with a link is named too", {
+  reasons <- list(type = 101:112, match = sprintf("Z%02d", 1:12))
+  for (why in names(reasons)) {
+    tabs <- pair_and_third(reasons[[why]])
+    r <- link_roles(tabs)
+    r$other <- set_role(r$other, "site", role = "covariate", action = "noise")
+    expect_warning(
+      m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+      paste0("other.*", why), class = "masque_table_not_linked"
+    )
+    expect_identical(same_alias(m), 12L, label = why)
+  }
+})

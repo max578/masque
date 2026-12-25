@@ -40,6 +40,10 @@ linking entirely (each table masked independently). When \code{NULL}
 (default), links are detected automatically. A character vector
 replaces the automatic links, so a key must be named too, and a noise
 column named there is aliased from its real values instead of drawn. A
+shared column is left out of the automatic links, and dropped, when you
+give it the action \code{drop} or its name suggests personal data. An
+identifier or text key that is only dropped by default is linked and
+coded, so that the tables still join. A
 named column that no two tables can be linked on, because the types differ
 or no value is shared, stops the call with \code{masque_bad_links_refusal}. A
 table left out of a link that the others have is named in a
