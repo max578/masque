@@ -249,7 +249,7 @@ control_spec <- function(
 # local(): see the plot method in detect_plot.R.
 local(S7::method(print, masque_control_spec) <- function(x, ...) {
   cli::cli_h1("masque_control_spec")
-  cli::cli_bullets(c(
+  cli::cli_bullets(.cli_literal(c(
     "*" = sprintf("Permuted column (on): %s", .spec_on_line(x)),
     "*" = sprintf("Planted-effect target: %s", .spec_target_line(x)),
     "*" = sprintf("Effect (target-SD units): %s", .spec_effect_line(x)),
@@ -258,7 +258,7 @@ local(S7::method(print, masque_control_spec) <- function(x, ...) {
     "*" = sprintf("Unit-grained columns: %s", .spec_grain_line(x)),
     "*" = sprintf("Replicates: %d", x@n),
     "*" = "Seed: present"
-  ))
+  )))
   invisible(x)
 })
 

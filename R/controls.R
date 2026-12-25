@@ -834,7 +834,7 @@ control_table <- function(ctl, kind = c("null", "negative", "positive"), i = 1L)
 local(S7::method(print, masque_controls) <- function(x, ...) {
   spec <- x@spec
   cli::cli_h1("masque_controls")
-  cli::cli_bullets(c(
+  cli::cli_bullets(.cli_literal(c(
     "*" = sprintf(
       "Table: %d rows, %d columns; %d analysed column%s",
       nrow(x@table), ncol(x@table), length(x@analysed),
@@ -852,7 +852,7 @@ local(S7::method(print, masque_controls) <- function(x, ...) {
       spec@n, if (is.null(spec@target)) 0L else spec@n
     ),
     "*" = if (length(x@key)) "Draw: a private key" else "Seeds: present"
-  ))
+  )))
   if (nrow(x@truth)) {
     cli::cli_h2("Planted truth (positive minus negative, per level of on)")
     print(x@truth[, c(
@@ -862,7 +862,9 @@ local(S7::method(print, masque_controls) <- function(x, ...) {
   }
   if (length(x@notes)) {
     cli::cli_h2("Notes")
-    cli::cli_bullets(stats::setNames(x@notes, rep("!", length(x@notes))))
+    cli::cli_bullets(.cli_literal(
+      stats::setNames(x@notes, rep("!", length(x@notes)))
+    ))
   }
   invisible(x)
 })

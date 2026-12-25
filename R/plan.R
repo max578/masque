@@ -172,7 +172,7 @@ local(S7::method(print, .plan_class) <- function(x, ...) {
     levels = c("design", "treatment", "outcome", "covariate", "date", "id", "ignore")
   ))
   tally <- tally[tally > 0L]
-  cli::cli_bullets(c(
+  cli::cli_bullets(.cli_literal(c(
     "*" = sprintf(
       "Roles: %s",
       paste(sprintf("%d %s", tally, names(tally)), collapse = ", ")
@@ -183,15 +183,15 @@ local(S7::method(print, .plan_class) <- function(x, ...) {
     "*" = sprintf("Coordinate pairs: %d", length(x@coords)),
     "*" = sprintf("Linked-event specs: %d", length(x@events)),
     "*" = sprintf("Control specs: %d", length(x@controls))
-  ))
+  )))
   for (nm in names(x@controls)) {
     s <- x@controls[[nm]]
     cli::cli_text("{.strong {nm}}")
-    cli::cli_bullets(c(
+    cli::cli_bullets(.cli_literal(c(
       " " = sprintf("on %s, unit %s", .spec_on_line(s), .spec_cols_line(s@unit, "row")),
       " " = sprintf("strata %s", .spec_cols_line(s@strata, "none")),
       " " = sprintf("target %s; replicates: %s", .spec_target_line(s), s@n)
-    ))
+    )))
   }
   invisible(x)
 })

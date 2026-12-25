@@ -37,7 +37,8 @@ clone made with 0.18.0 or earlier, make a new one.
 ## Bug fixes
 
 * Text in braces in a column, table or label name was run as R code when a
-  result was printed. It is now printed as it is.
+  result, a control spec or a plan was printed, a plan read from a file
+  included. It is now printed as it is.
 * The clone no longer inherits the keys, indices and attributes of a
   `data.table`. An inherited index could give away the original row order.
 * Blank labels are coded like any other label and map back. They became

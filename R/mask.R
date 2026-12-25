@@ -361,7 +361,7 @@ mask <- function(df,
     dot_names <- names(list(...))
     dot_names <- dot_names[nzchar(dot_names)]
     unused <- if (length(dot_names)) {
-      paste0(" ", paste0("`", dot_names, "`", collapse = ", "))
+      .cli_literal(paste0(" ", paste0("`", dot_names, "`", collapse = ", ")))
     } else {
       ""
     }

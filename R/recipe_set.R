@@ -103,7 +103,7 @@ local(S7::method(print, masque_recipe_set) <- function(x, ...) {
     "*" = sprintf("Created: %s", format(x@created_at, "%Y-%m-%d %H:%M:%S %Z")),
     "*" = sprintf("Mode: %s", x@mode),
     "*" = sprintf("Tables: %d", length(x@recipes)),
-    "*" = sprintf("masque version: %s", x@masque_version)
+    "*" = sprintf("masque version: %s", .cli_literal(x@masque_version))
   ))
   .print_info_line(x)
 

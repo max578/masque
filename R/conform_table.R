@@ -542,4 +542,7 @@ MIN_EDIT_NCHAR <- 4L   # below this, a one-character difference means nothing
 }
 
 # Data text shown through cli: braces are literal, never glue expressions.
-.cli_literal <- function(x) gsub("([{}])", "\\1\\1", x)
+# Names stay, since cli reads the bullet type from them.
+.cli_literal <- function(x) {
+  stats::setNames(gsub("([{}])", "\\1\\1", x), names(x))
+}

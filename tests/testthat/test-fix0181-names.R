@@ -78,6 +78,59 @@ test_that("a header holding braces prints as written and is never run", {
   .nm_expect_literal(masque(tabs, seed = 1L, ask = FALSE), "masque on a set")
 })
 
+test_that("a control spec, controls and a plan print names as written", {
+  withr::local_options(cli.width = 500L, width = 500L)
+  bad <- function(what) paste(what, .nm_bad)
+  df <- expand.grid(gen = sprintf("g%02d", 1:6), block = 1:4, site = 1:3)
+  df$y <- withr::with_seed(1, stats::rnorm(72L))
+  df$rain <- withr::with_seed(2, stats::rnorm(72L))
+  names(df) <- c(bad("gen"), bad("block"), bad("site"), bad("y"), bad("rain"))
+  spec <- control_spec(
+    on = bad("gen"), target = bad("y"), effect = list(sd = 0.5),
+    strata = bad("site"), grain = stats::setNames(list(bad("site")), bad("rain")),
+    n = 2L, seed = 1L
+  )
+  .nm_expect_literal(print(spec), "spec")
+  shifts <- stats::setNames(c(1, -1), c(bad("a"), "b"))
+  .nm_expect_literal(
+    print(control_spec(on = "gen", target = "y", effect = shifts, n = 2L, seed = 1L)),
+    "level names of an effect"
+  )
+  .nm_expect_literal(
+    print(control_spec(on = "gen", unit = bad("plot"), n = 2L, seed = 1L)), "unit"
+  )
+
+  r <- quiet_detection(propose_roles(df, mode = "collaborate", detect = FALSE))
+  r <- set_role(r, bad("gen"), role = "treatment")
+  r <- set_role(r, c(bad("block"), bad("site")), role = "design", action = "keep")
+  r <- set_role(r, bad("y"), role = "outcome")
+  r <- set_role(r, bad("rain"), role = "covariate")
+  ctl <- suppressWarnings(controls(df, r, spec))
+  # The rain column varies within a site, so the object also carries a note.
+  expect_length(ctl@notes, 1L)
+  .nm_expect_literal(print(ctl), "controls")
+
+  plan <- masque_plan(r, controls = stats::setNames(list(spec), bad("main")))
+  .nm_expect_literal(print(plan), "plan")
+  skip_if_not_installed("yaml")
+  path <- withr::local_tempfile(fileext = ".yaml")
+  save_plan(plan, path)
+  .nm_expect_literal(print(read_plan(path)), "plan from a file")
+})
+
+test_that("an unused argument and a recipe header are shown as written", {
+  df <- data.frame(gen = rep(letters[1:4], 8L), y = withr::with_seed(2, stats::rnorm(32L)))
+  extra <- stats::setNames(list(1), .nm_bad)
+  .nm_expect_literal(do.call(mask, c(list(df), extra)), "mask")
+  .nm_expect_literal(do.call(mask_set, c(list(list(a = df, b = df)), extra)), "mask_set")
+  rec <- recipe(quiet_detection(mask(df, propose_roles(df), seed = 1L)))
+  rec@masque_version <- .nm_bad
+  .nm_expect_literal(print(rec), "recipe version")
+  rs <- recipe(quiet_detection(mask_set(list(a = df, b = df), seed = 1L, quiet = TRUE)))
+  rs@masque_version <- .nm_bad
+  .nm_expect_literal(print(rs), "bundle version")
+})
+
 test_that("coordinate names are read across separators, digits and case", {
   coord <- c(
     "lat", "latitude", "lon", "longitude", "gps_x", "long", "Long", "easting",

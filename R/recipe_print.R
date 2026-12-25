@@ -30,7 +30,7 @@ local(S7::method(print, masque_recipe) <- function(x, ...) {
         "NULL"
       }
     ),
-    "*" = sprintf("masque version: %s", x@masque_version),
+    "*" = sprintf("masque version: %s", .cli_literal(x@masque_version)),
     "*" = sprintf(
       "Integrity fingerprint: %s...",
       substr(x@integrity_fp, 1L, 12L)
