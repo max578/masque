@@ -13,7 +13,7 @@
 }
 
 .leak_roles <- function(df) {
-  r <- propose_roles(df, mode = "collaborate")
+  r <- quiet_detection(propose_roles(df, mode = "collaborate"))
   for (col in names(df)) {
     spec <- switch(col,
       site = list(role = "design", action = "alias"),
@@ -181,7 +181,7 @@ test_that("a knitted document shows no label or seed", {
   df$note <- rep(c("LEAKTOKEN_BETA_X", "LEAKTOKEN_BETA_x"), c(50L, 10L))
   cf <- conform_table(df, merge_labels = "auto", quiet = TRUE)
   r <- .leak_roles(cf$data[, c("site", "rep", "gen", "yield")])
-  extra <- propose_roles(cf$data, mode = "collaborate")
+  extra <- quiet_detection(propose_roles(cf$data, mode = "collaborate"))
   extra <- extra[extra$col %in% c("soil", "note")]
   r <- set_role(rbind(r, extra), c("soil", "note"), role = "covariate",
                 action = "alias")

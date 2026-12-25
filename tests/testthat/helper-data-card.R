@@ -144,7 +144,7 @@
 }
 
 .card_roles <- function(df, mode = "collaborate") {
-  r <- propose_roles(df, mode = mode)
+  r <- quiet_detection(propose_roles(df, mode = mode))
   r <- set_role(r, "site", role = "design", action = "alias")
   r <- set_role(r, "rep", role = "design", action = "keep")
   r <- set_role(r, "gen", role = "treatment", action = "alias")

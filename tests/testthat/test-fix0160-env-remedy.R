@@ -4,7 +4,7 @@
 test_that("the numeric-environment warning names factor, alias and drop", {
   d <- met_site_year_fixture()
   cnd <- expect_warning(
-    propose_roles(d, mode = "collaborate"),
+    quiet_detection(propose_roles(d, mode = "collaborate")),
     class = "masque_environment_disclosure"
   )
   msg <- conditionMessage(cnd)
@@ -19,7 +19,9 @@ test_that("the numeric-environment warning names factor, alias and drop", {
 test_that("following the remedy removes the warning and aliases the year", {
   d <- met_site_year_fixture()
   d$year <- factor(d$year)
-  expect_no_warning(r <- propose_roles(d, mode = "collaborate"))
+  expect_no_warning(
+    r <- quiet_detection(propose_roles(d, mode = "collaborate"))
+  )
   expect_equal(r$role[r$col == "year"], "design")
   expect_equal(r$action[r$col == "year"], "alias")
 })

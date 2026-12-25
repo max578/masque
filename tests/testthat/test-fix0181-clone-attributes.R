@@ -243,10 +243,12 @@ test_that("masque(), mask_set() and aliased names give a bare clone too", {
   expect_setequal(extra_table_attributes(d), c("index", "source_file"))
   lab <- data.frame(ph = seq_len(20L) + 0.5)
   clones <- list(
-    guided = synthetic(masque(d, ask = FALSE, quiet = TRUE, seed = 3L)),
-    set = synthetic(
+    guided = synthetic(quiet_detection(
+      masque(d, ask = FALSE, quiet = TRUE, seed = 3L)
+    )),
+    set = synthetic(quiet_detection(
       mask_set(list(trial = d, lab = lab), seed = 3L, quiet = TRUE)
-    )$trial,
+    ))$trial,
     aliased = synthetic(mask(d, clone_roles(d, "null"), seed = 1L,
                              quiet = TRUE, alias_names = TRUE))
   )

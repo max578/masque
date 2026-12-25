@@ -26,7 +26,7 @@ test_that("site-like county is promoted without scrambling allocation", {
 
 test_that("categorical environment aliases in collaborate mode", {
   d <- met_complete_fixture()
-  roles <- propose_roles(d, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
   env_role <- roles[roles$col == "env", ]
 
   expect_equal(env_role$role, "design")
@@ -47,7 +47,7 @@ test_that("numeric environment retention is disclosed in collaborate mode", {
   d <- met_site_year_fixture()
 
   expect_warning(
-    roles <- propose_roles(d, mode = "collaborate"),
+    roles <- quiet_detection(propose_roles(d, mode = "collaborate")),
     regexp = "numeric environment|year.*keep|disclosure",
     class = "masque_environment_disclosure"
   )
@@ -58,7 +58,7 @@ test_that("numeric environment retention is disclosed in collaborate mode", {
 
 test_that("uncertain candidates are preserved as design/keep, never auto-aliased", {
   d <- ambiguous_site_fixture()
-  roles <- propose_roles(d, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
   ds <- attr(roles, "design")
 
   expect_true(is.na(ds@is_met))
@@ -140,10 +140,11 @@ test_that("composite MET structure and recipe round-trip hold in both modes", {
   for (mode in c("local", "collaborate")) {
     roles <- if (mode == "collaborate") {
       expect_warning(
-        roles <- propose_roles(d, mode = mode),
+        roles <- quiet_detection(propose_roles(d, mode = mode)),
         class = "masque_environment_disclosure"
       )
-      roles
+      # The owner confirms the detected treatment, as the warning says.
+      set_role(roles, "gen", role = "treatment")
     } else {
       propose_roles(d, mode = mode)
     }

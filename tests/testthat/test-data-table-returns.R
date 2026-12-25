@@ -32,13 +32,13 @@ test_that("read_set returns data.tables", {
 })
 
 test_that("roles keep their mode through a column edit", {
-  roles <- propose_roles(iris, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(iris, mode = "collaborate"))
   roles[roles$col == "Species", "role"] <- "covariate"
   expect_identical(attr(roles, "mode"), "collaborate")
 })
 
 test_that("editing an extracted table by reference leaves the masque intact", {
-  m <- mask(iris, propose_roles(iris, mode = "collaborate"), seed = 1L)
+  m <- mask(iris, quiet_detection(propose_roles(iris, mode = "collaborate")), seed = 1L)
   s <- synthetic(m)
   data.table::set(s, j = "extra", value = 1)
   expect_false("extra" %in% names(synthetic(m)))

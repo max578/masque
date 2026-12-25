@@ -33,7 +33,7 @@ test_that("unreplicated site-only blocks require review", {
 
 test_that("omitted mask mode inherits collaborate role provenance", {
   d <- met_complete_fixture()
-  roles <- propose_roles(d, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
   roles <- set_role(roles, "yield", role = "outcome")
 
   masked <- mask(d, roles, seed = 201L)
@@ -44,7 +44,7 @@ test_that("omitted mask mode inherits collaborate role provenance", {
 
 test_that("explicit collaborate-to-local downgrade warns", {
   d <- met_complete_fixture()
-  roles <- propose_roles(d, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
 
   expect_warning(
     masked <- mask(d, roles, mode = "local", seed = 202L),
@@ -56,7 +56,7 @@ test_that("explicit collaborate-to-local downgrade warns", {
 test_that("mask_set inherits one supplied role mode and rejects mixed modes", {
   tables <- list(trial = met_complete_fixture())
   collaborate <- list(
-    trial = propose_roles(tables$trial, mode = "collaborate")
+    trial = quiet_detection(propose_roles(tables$trial, mode = "collaborate"))
   )
 
   masked <- mask_set(tables, roles = collaborate, seed = 203L, quiet = TRUE)
@@ -65,7 +65,7 @@ test_that("mask_set inherits one supplied role mode and rejects mixed modes", {
   mixed_tables <- list(a = met_complete_fixture(), b = met_complete_fixture())
   mixed <- list(
     a = propose_roles(mixed_tables$a, mode = "local"),
-    b = propose_roles(mixed_tables$b, mode = "collaborate")
+    b = quiet_detection(propose_roles(mixed_tables$b, mode = "collaborate"))
   )
   expect_error(
     mask_set(mixed_tables, roles = mixed, seed = 204L, quiet = TRUE),
@@ -159,7 +159,7 @@ test_that("a suspected but unconfirmed environment is preserved, not scrambled",
 
 test_that("mask warns when mode is unset and roles lost their provenance", {
   d <- met_county_fixture()
-  roles <- propose_roles(d, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
   stripped <- roles
   # what a data.table() copy or a CSV round-trip does
   attr(stripped, "mode") <- NULL

@@ -110,7 +110,7 @@
 test_that("a design-free clinical code is not promoted to treatment", {
   d <- .f18_clinical()
   for (mode in c("local", "collaborate")) {
-    r <- propose_roles(d, mode = mode)
+    r <- quiet_detection(propose_roles(d, mode = mode))
     expect_equal(.role_of(r, "diagnosis"), "covariate", info = mode)
     expect_false("diagnosis" %in% masque:::.conditioning_cols(r), info = mode)
   }
@@ -203,7 +203,7 @@ test_that("a trial-constant covariate is never a kept treatment (N5)", {
     plot_cov = "covariate", soil = "covariate"
   )
   for (mode in c("local", "collaborate")) {
-    r <- propose_roles(d, mode = mode)
+    r <- quiet_detection(propose_roles(d, mode = mode))
     expect_identical(
       stats::setNames(r$role, r$col)[names(expected)], expected,
       info = mode

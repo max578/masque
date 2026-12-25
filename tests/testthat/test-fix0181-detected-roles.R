@@ -1,0 +1,178 @@
+# In null and collaborate mode a role found by detection alone is listed and
+# warned about, not applied. Local mode applies it as before.
+
+# Six clinics of 40 patients: `sex` is measured, and crossed with `site`.
+clinic_table <- function() {
+  i <- seq_len(240L)
+  data.frame(
+    site = factor(rep(sprintf("C%d", 1:6), each = 40L)),
+    age = round(60 + 12 * sin(i * 1.3)),
+    sex = rep(c("F", "M"), 120L),
+    marker = round(exp(sin(i * 0.7)), 2),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Twenty animals in four equal groups, weighed on six days. `dose` names the
+# numeric column that is constant within a group.
+group_table <- function(dose = "dose_mg", values = c(0, 5, 10, 20)) {
+  d <- expand.grid(day = 1:6, animal = sprintf("A%02d", 1:20),
+                   stringsAsFactors = FALSE)
+  group <- rep(1:4, each = 5L)[as.integer(sub("A", "", d$animal))]
+  d[[dose]] <- values[group]
+  d$weight <- round(300 + 25 * sin(seq_len(nrow(d)) * 1.1), 1)
+  d
+}
+
+# A split-plot trial with one-letter names, so no column has a role by name.
+oats_table <- function() {
+  d <- expand.grid(
+    N = c("0.0cwt", "0.2cwt", "0.4cwt", "0.6cwt"),
+    V = c("Golden", "Marvel", "Victory"),
+    B = sprintf("B%d", 1:6),
+    stringsAsFactors = FALSE
+  )
+  d$Y <- round(100 + 20 * sin(seq_len(nrow(d)) * 0.9))
+  d
+}
+
+# The proposal for `d` in `mode`, with each not-applied warning caught.
+proposal <- function(d, mode, ...) {
+  seen <- list()
+  r <- withCallingHandlers(
+    propose_roles(d, mode = mode, ...),
+    masque_detected_role_not_applied = function(w) {
+      seen[[length(seen) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    }
+  )
+  list(roles = r, warnings = seen)
+}
+
+role_of <- function(r, col) {
+  r <- as.data.frame(r)
+  paste(r$role[r$col == col], r$action[r$col == col], sep = "/")
+}
+
+# The clone of `d` under `roles`, with the small-sample warning muffled.
+clone_under <- function(d, roles, mode) {
+  m <- suppressWarnings(
+    mask(d, roles, mode = mode, seed = 1L, quiet = TRUE),
+    classes = "masque_noise_small_sample"
+  )
+  as.data.frame(synthetic(m))
+}
+
+# TRUE when two label vectors pair off one to one over the rows.
+one_to_one <- function(a, b) {
+  t <- table(as.character(a), as.character(b))
+  all(rowSums(t > 0L) == 1L) && all(colSums(t > 0L) == 1L)
+}
+
+test_that("local mode applies a detected role, as before", {
+  clinic <- proposal(clinic_table(), "local")
+  expect_identical(role_of(clinic$roles, "sex"), "treatment/keep")
+  expect_length(clinic$warnings, 0L)
+  group <- proposal(group_table(), "local")
+  expect_identical(role_of(group$roles, "dose_mg"), "design/keep")
+  expect_length(group$warnings, 0L)
+  expect_length(proposal(oats_table(), "local")$warnings, 0L)
+})
+
+test_that("a measured column beside `site` is not made the treatment", {
+  d <- clinic_table()
+  for (md in c("null", "collaborate")) {
+    res <- proposal(d, md)
+    expect_match(role_of(res$roles, "sex"), "^covariate/", info = md)
+    expect_match(role_of(res$roles, "site"), "^design/", info = md)
+    s <- clone_under(d, res$roles, md)
+    expect_false(one_to_one(d$sex, s$sex), info = md)
+    expect_true(one_to_one(d$site, s$site), info = md)
+  }
+})
+
+test_that("a numeric column in equal groups is not kept as design", {
+  for (md in c("null", "collaborate")) {
+    for (col in c("dose_mg", "age_years")) {
+      values <- if (col == "dose_mg") c(0, 5, 10, 20) else c(34, 41, 58, 63)
+      d <- group_table(col, values)
+      res <- proposal(d, md)
+      where <- paste(md, col)
+      expect_match(role_of(res$roles, col), "^covariate/", info = where)
+      expect_false(grepl("keep$", role_of(res$roles, col)), info = where)
+      s <- clone_under(d, res$roles, md)
+      expect_false(identical(as.numeric(s[[col]]), d[[col]]), info = where)
+    }
+  }
+})
+
+test_that("the warning names each column and the call that applies its role", {
+  for (md in c("null", "collaborate")) {
+    clinic <- proposal(clinic_table(), md)
+    expect_length(clinic$warnings, 1L)
+    w <- clinic$warnings[[1L]]
+    expect_identical(w$cols, "sex")
+    expect_identical(w$suggested, "treatment")
+    expect_identical(w$calls, "set_role(roles, \"sex\", role = \"treatment\")")
+    text <- gsub("[[:space:]]+", " ", conditionMessage(w))
+    expect_match(text, "sex", fixed = TRUE)
+    expect_match(text, "set_role(roles, \"sex\", role = \"treatment\")",
+                 fixed = TRUE)
+
+    group <- proposal(group_table(), md)
+    expect_length(group$warnings, 1L)
+    w <- group$warnings[[1L]]
+    expect_true("dose_mg" %in% w$cols, info = md)
+    expect_identical(w$suggested[w$cols == "dose_mg"], "design")
+  }
+})
+
+test_that("a detected treatment the rules held back is named too", {
+  d <- oats_table()
+  for (md in c("null", "collaborate")) {
+    res <- proposal(d, md)
+    expect_length(res$warnings, 1L)
+    w <- res$warnings[[1L]]
+    expect_setequal(w$cols, c("N", "V"))
+    expect_identical(unique(w$suggested), "treatment")
+    expect_match(role_of(res$roles, "V"), "^covariate/", info = md)
+  }
+})
+
+test_that("the proposal lists the role that was not applied", {
+  res <- proposal(clinic_table(), "null")
+  notes <- as.data.frame(res$roles)
+  expect_match(notes$notes[notes$col == "sex"],
+               "detect_design suggests treatment, not applied in null mode",
+               fixed = TRUE)
+})
+
+test_that("the suggested call applies the role", {
+  d <- clinic_table()
+  res <- proposal(d, "null")
+  r <- eval(parse(text = res$warnings[[1L]]$calls),
+            list(roles = res$roles, set_role = set_role))
+  expect_identical(role_of(r, "sex"), "treatment/alias")
+  s <- clone_under(d, r, "null")
+  expect_true(one_to_one(d$sex, s$sex))
+})
+
+test_that("a role given by the column name is applied and not warned about", {
+  d <- clinic_table()
+  names(d)[names(d) == "sex"] <- "treatment"
+  for (md in c("null", "collaborate")) {
+    res <- proposal(d, md)
+    expect_match(role_of(res$roles, "treatment"), "^treatment/", info = md)
+    expect_length(res$warnings, 0L)
+  }
+})
+
+test_that("detect = FALSE and the guided call behave alike", {
+  d <- clinic_table()
+  expect_length(proposal(d, "null", detect = FALSE)$warnings, 0L)
+  expect_warning(
+    m <- masque(d, ask = FALSE, quiet = TRUE, seed = 1L),
+    class = "masque_detected_role_not_applied"
+  )
+  expect_false(one_to_one(d$sex, synthetic(m)$sex))
+})

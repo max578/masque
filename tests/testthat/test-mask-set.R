@@ -76,7 +76,9 @@ test_that("a linked column survives even when its action is drop", {
   # pedigree$gen auto-classifies as text -> drop in collaborate, but as a
   # link it must be kept (aliased) so the join still resolves.
   tables <- make_set()
-  m <- mask_set(tables, mode = "collaborate", seed = 1, quiet = TRUE)
+  m <- quiet_detection(
+    mask_set(tables, mode = "collaborate", seed = 1, quiet = TRUE)
+  )
   expect_true("gen" %in% names(synthetic(m)$pedigree))
 })
 
@@ -143,7 +145,9 @@ test_that("the shipped met_set fixture masks and joins", {
   s <- read_set(dir)
   expect_setequal(names(s), c("agronomy", "quality"))
   expect_warning(
-    m <- mask_set(dir, mode = "collaborate", seed = 1, quiet = TRUE),
+    m <- quiet_detection(
+      mask_set(dir, mode = "collaborate", seed = 1, quiet = TRUE)
+    ),
     class = "masque_environment_disclosure"
   )
   ag <- synthetic(m)$agronomy

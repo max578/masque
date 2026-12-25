@@ -2,7 +2,7 @@
 # joint verdicts feed the collaborate HIGH gate.
 
 .joint_roles <- function(df, spec, mode = "collaborate") {
-  r <- propose_roles(df, mode = mode)
+  r <- quiet_detection(propose_roles(df, mode = mode))
   for (col in names(spec)) {
     parts <- strsplit(spec[[col]], "/", fixed = TRUE)[[1L]]
     r <- if (length(parts) == 2L) {

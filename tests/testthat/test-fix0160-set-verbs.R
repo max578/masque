@@ -18,7 +18,7 @@
 }
 
 .verbs_roles <- function(df, mode) {
-  r <- propose_roles(df, mode = mode)
+  r <- quiet_detection(propose_roles(df, mode = mode))
   for (col in names(df)) {
     spec <- switch(col,
       site = list(role = "design", action = "alias"),

@@ -31,7 +31,7 @@ test_that("default actions differ between local and collaborate", {
   # kept in local, aliased in collaborate.
   rl <- set_role(propose_roles(iris, mode = "local"), "Species", "treatment")
   rc <- set_role(
-    propose_roles(iris, mode = "collaborate"), "Species", "treatment"
+    quiet_detection(propose_roles(iris, mode = "collaborate")), "Species", "treatment"
   )
   expect_equal(rl$action[rl$col == "Species"], "keep")
   expect_equal(rc$action[rc$col == "Species"], "alias")

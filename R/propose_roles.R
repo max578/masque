@@ -207,12 +207,17 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
 # Apply detect_design()'s recommended roles: set the role, re-resolve its
 # default action and extend the notes. Rows are never added or dropped.
 .overlay_recommended_roles <- function(roles, rec, mode) {
+  withheld <- integer()
   for (i in seq_len(nrow(rec))) {
-    if ("auto_apply" %in% names(rec) && !isTRUE(rec$auto_apply[i])) next
     col_i <- rec$col[i]
     role_i <- rec$role[i]
     row_idx <- which(roles$col == col_i)
     if (length(row_idx) != 1L) next
+    if (.detected_role_withheld(rec, i, roles, row_idx, mode)) {
+      withheld <- c(withheld, i)
+      next
+    }
+    if ("auto_apply" %in% names(rec) && !isTRUE(rec$auto_apply[i])) next
     pa <- attr(roles, "proposed_actions")
     action_pinned <- !is.null(pa) && col_i %in% names(pa) &&
       !identical(roles$action[row_idx], unname(pa[[col_i]]))
@@ -225,17 +230,9 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
         identical(roles$action[row_idx], unname(pa[[col_i]]))
     )
     if (tracks_default) {
-      action_field <- switch(mode,
-        collaborate = "action_collaborate",
-        local = "action_local",
-        NA_character_
+      roles$action[row_idx] <- .recommended_action(
+        rec, i, roles$kind[row_idx], mode
       )
-      recommended_action <- if (action_field %in% names(rec)) {
-        rec[[action_field]][i]
-      } else {
-        .default_action(role_i, roles$kind[row_idx], mode)
-      }
-      roles$action[row_idx] <- recommended_action
     }
     if (!is.null(pa) && tracks_default) {
       pa[[col_i]] <- roles$action[row_idx]
@@ -247,7 +244,74 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
       old_role, role_i, reason, roles$notes[row_idx]
     )
   }
+  if (length(withheld)) {
+    cols <- rec$col[withheld]
+    idx <- match(cols, roles$col)
+    roles$notes[idx] <- sprintf(
+      "detect_design suggests %s, not applied in %s mode. (was: %s)",
+      rec$role[withheld], mode, roles$notes[idx]
+    )
+    .warn_detected_not_applied(cols, rec$role[withheld], mode)
+  }
   roles
+}
+
+# The action a recommended role takes in `mode` for a column of `kind`.
+.recommended_action <- function(rec, i, kind, mode) {
+  action_field <- switch(mode,
+    collaborate = "action_collaborate",
+    local = "action_local",
+    NA_character_
+  )
+  if (action_field %in% names(rec)) {
+    rec[[action_field]][i]
+  } else {
+    .default_action(rec$role[i], kind, mode)
+  }
+}
+
+# TRUE when a shareable mode leaves a design rule's role unapplied: a treatment,
+# a kept design column or a held-back role, on a column with no such name.
+.detected_role_withheld <- function(rec, i, roles, row_idx, mode) {
+  if (!.shareable_mode(mode) ||
+    !all(c("source", "auto_apply") %in% names(rec))) {
+    return(FALSE)
+  }
+  col_i <- rec$col[i]
+  role_i <- rec$role[i]
+  if (rec$source[i] != "design_rule" ||
+    matches_pattern(col_i, DESIGN_PATTERN) ||
+    matches_pattern(col_i, TREATMENT_PATTERN)) {
+    return(FALSE)
+  }
+  if (!isTRUE(rec$auto_apply[i])) {
+    return(TRUE)
+  }
+  identical(role_i, "treatment") || (
+    identical(role_i, "design") && identical(
+      .recommended_action(rec, i, roles$kind[row_idx], mode), "keep"
+    )
+  )
+}
+
+# Warn that detected roles were left unapplied, with the call applying each.
+.warn_detected_not_applied <- function(cols, suggested, mode) {
+  calls <- sprintf("set_role(roles, \"%s\", role = \"%s\")", cols, suggested)
+  cli::cli_warn(
+    c(
+      paste0(
+        "Detection suggests a role for {.field {cols}} that {.val {mode}} ",
+        "mode does not apply on its own."
+      ),
+      i = paste0(
+        "A detected treatment or kept design column leaves its values, or ",
+        "their row-by-row pattern, in the clone."
+      ),
+      i = "To apply one after review: {.code {calls}}."
+    ),
+    class = "masque_detected_role_not_applied",
+    cols = cols, suggested = suggested, calls = calls
+  )
 }
 
 .warn_environment_disclosure <- function(roles, ds, mode) {
