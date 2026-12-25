@@ -258,11 +258,14 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
     return(roles)
   }
 
+  personal <- (roles$pii_suspected %||% .is_pii_name(roles$col)) %in% TRUE
   changed <- character(0L)
   for (i in seq_len(nrow(roles))) {
     col_i <- roles$col[i]
     if (!(col_i %in% names(pa))) next
     if (!identical(unname(pa[[col_i]]), roles$action[i])) next
+    # Dropped for its personal name, which holds in every mode.
+    if (roles$action[i] == "drop" && personal[i]) next
     kind_i <- if ("kind" %in% names(roles)) roles$kind[i] else "other"
     new_a <- .default_action(roles$role[i], kind_i, mode)
     if (!identical(new_a, roles$action[i])) {

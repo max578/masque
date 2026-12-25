@@ -12,7 +12,7 @@ high_fixture <- function() {
   )
   r <- propose_roles(df, mode = "local")
   r$role[r$col == "yield"] <- "outcome"
-  r$role[r$col == "contact_email"] <- "covariate"
+  r <- set_role(r, "contact_email", role = "covariate")
   list(df = df, roles = r)
 }
 
