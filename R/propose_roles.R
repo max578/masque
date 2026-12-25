@@ -312,22 +312,26 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
 
 # Warn that detected roles were left unapplied, with the call applying each.
 .warn_detected_not_applied <- function(cols, suggested, mode) {
-  calls <- sprintf("set_role(roles, \"%s\", role = \"%s\")", cols, suggested)
-  cli::cli_warn(
-    c(
-      paste0(
-        "Detection suggests a role for {.field {cols}} that {.val {mode}} ",
-        "mode does not apply on its own."
-      ),
-      i = paste0(
-        "A detected treatment or kept design column leaves its values, or ",
-        "their row-by-row pattern, in the clone."
-      ),
-      i = "To apply one after review: {.code {calls}}."
+  calls <- sprintf(
+    "set_role(roles, %s, role = \"%s\")", encodeString(cols, quote = "\""), suggested
+  )
+  text <- cli::format_warning(c(
+    paste0(
+      "Detection suggests a role for {.field {cols}} that {.val {mode}} ",
+      "mode does not apply on its own."
     ),
+    i = paste0(
+      "A detected treatment or kept design column leaves its values, or ",
+      "their row-by-row pattern, in the clone."
+    ),
+    i = "To apply one after review:"
+  ))
+  # The calls stay outside cli, which would wrap a long name inside its quotes.
+  warning(warningCondition(
+    paste(c(text, paste0("  ", calls)), collapse = "\n"),
     class = "masque_detected_role_not_applied",
     cols = cols, suggested = suggested, calls = calls
-  )
+  ))
 }
 
 .warn_environment_disclosure <- function(roles, ds, mode) {

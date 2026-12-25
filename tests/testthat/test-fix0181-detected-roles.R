@@ -176,3 +176,23 @@ test_that("detect = FALSE and the guided call behave alike", {
   )
   expect_false(one_to_one(d$sex, synthetic(m)$sex))
 })
+
+test_that("the printed call runs as pasted, whatever the column name", {
+  odd <- c(
+    "applied nitrogen rate kg N per ha at sowing in the early season",
+    "5\" line", "a\\b", "gen\nx", "`x`", "g{a}", "it's"
+  )
+  withr::local_options(cli.width = 60L, width = 60L)
+  for (nm in odd) {
+    d <- expand.grid(rep = 1:4, g = paste0("L", 1:10), stringsAsFactors = FALSE)
+    d$yield <- withr::with_seed(8, stats::rnorm(40L))
+    names(d)[2L] <- nm
+    res <- proposal(d, "null")
+    expect_length(res$warnings, 1L)
+    lines <- strsplit(cli::ansi_strip(conditionMessage(res$warnings[[1L]])), "\n")[[1L]]
+    call <- trimws(grep("set_role(", lines, fixed = TRUE, value = TRUE))
+    expect_length(call, 1L)
+    r <- eval(parse(text = call), list(roles = res$roles, set_role = set_role))
+    expect_identical(r$role[r$col == nm], "treatment", label = encodeString(nm))
+  }
+})
