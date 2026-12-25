@@ -526,14 +526,15 @@ PII_PATTERN <- paste0(
   "birth_?(date|day)|date_of_birth|medicare|^mobile(_(no|number|phone))?$|",
   "password|secret|api[_-]?key|owner|farmer|operator|customer)"
 )
-# Read on .name_words(). `long` counts only at the end of a name or before a
-# unit, so `long_term_yield` is not a coordinate. `x`, `y` and `coord_x` are
-# left out: field layouts use them for plot positions.
+# Read on .name_words(). `x`, `y` and `coord_x` are left out: field layouts use
+# them for plot positions.
 COORD_NAME_PATTERN <- paste0(
   "(gps|latitude|longitude|easting|northing|geohash|",
-  "(^|_)(lat|lon|lng|(lat|lon|long)(deg|dd)|utm[enxy]?|wgs)(_|$)|",
-  "(^|_)long(_(deg|dd|dms|dec|decimal|[0-9]+))?$)"
+  "(^|_)(lat|lon|lng|latlong?|(lat|lon|long)(deg|dd)|utm[enxy]?|wgs)(_|$)|",
+  "(^|_)long(_(deg|degrees?|dd|dms|dec|decimal|[xyewm]|[0-9]+))?_?$)"
 )
+# Read on the name as written: `long` set off by spaces, dots or brackets.
+LONG_WORD_PATTERN <- "\\blong\\b(?![^[:alnum:]]*term)"
 
 # A name in lower case with one underscore between its words: a change from
 # letter to digit or from lower to upper case starts a word.
@@ -545,7 +546,8 @@ COORD_NAME_PATTERN <- paste0(
 }
 
 .is_coord_name <- function(nm) {
-  matches_pattern(.name_words(nm), COORD_NAME_PATTERN)
+  matches_pattern(.name_words(nm), COORD_NAME_PATTERN) |
+    matches_pattern(nm, LONG_WORD_PATTERN)
 }
 
 .is_id_name <- function(nm) {

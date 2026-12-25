@@ -28,7 +28,8 @@ clone made with 0.18.0 or earlier, make a new one.
   stratum is drawn from the whole column, with a `masque_conditional_sparse`
   warning.
 * More names are read as coordinates or identifiers and dropped by default,
-  among them `long`, `lng`, `site_lat`, `lat_dd`, `Lat1` and `PatientID`.
+  among them `long`, `long.x`, `long (deg)`, `lng`, `latlon`, `site_lat`,
+  `lat_dd`, `Lat1` and `PatientID`.
 * `mask_set()` drops a shared column when you give it the action `drop`, or
   when its name suggests personal data. It used to code the column and keep
   it. Name the column in `links` to keep it as a coded key. A key that is

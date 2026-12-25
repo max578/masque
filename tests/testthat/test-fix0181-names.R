@@ -231,3 +231,30 @@ test_that("a table with row names passes its own integrity check", {
   holed$mpg[3L] <- NA
   expect_error(apply_recipe(holed, rec), class = "masque_integrity_refusal")
 })
+
+test_that("`long` as a separate word is a coordinate, as in 0.18.0", {
+  coord <- c(
+    "long (deg)", "long..deg.", "Long.", "long.x", "long.y", "Long (E)",
+    "long [WGS84]", "long.centroid", "paddock long.", "long_x", "long_y",
+    "Long_E", "long_m", "long_deg_", "long_degrees", "latlon", "LatLon"
+  )
+  plain <- c(
+    "long_term_yield", "long.term.yield", "long term yield", "LongTermMean",
+    "long_grain", "longevity", "belong.x", "oblong"
+  )
+  expect_identical(coord[!.is_coord_name(coord)], character())
+  expect_identical(plain[.is_coord_name(plain)], character())
+  v <- withr::with_seed(7, 138 + stats::runif(30L) / 100)
+  for (nm in c("long.x", "Long.", "long (deg)")) {
+    d <- stats::setNames(data.frame(v = v, z = rev(v)), c(nm, "z"))
+    for (mode in c("null", "collaborate")) {
+      r <- propose_roles(d, mode = mode, detect = FALSE)
+      expect_identical(r$action[1L], "drop", label = paste(nm, mode))
+      r <- set_role(r, nm, action = "keep")
+      expect_error(
+        suppressWarnings(mask(d, r, mode = mode)),
+        class = "masque_unmasked_coords"
+      )
+    }
+  }
+})
