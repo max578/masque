@@ -771,12 +771,6 @@ mask <- function(df,
   )
   if (!is.null(plan)) {
     rec@owner_key <- .new_owner_key()
-    if (!length(rec@owner_key)) {
-      warning(warningCondition(
-        "No system random source was found, so this recipe holds no key for the owner's controls. Install openssl, or pass a private `seed` to controls().",
-        class = "masque_owner_key_unavailable"
-      ))
-    }
     rec@plan <- .plan_resolve(plan, df, roles, rec, list(
       coords = coords, events = events, conditional = conditional_declared,
       ladder = ladder, grain = grain, alias_names = alias_names

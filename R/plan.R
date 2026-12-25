@@ -529,27 +529,15 @@ clone_plan <- function(m) {
 # Offset that roots a drawn effect away from the spec's seed.
 .CONTROL_SALT <- 15485863L
 
-# 256 bits from the operating system, or NULL where neither source exists.
+# 256 bits from the system's cryptographic source.
 .system_entropy <- function() {
-  if (file.exists("/dev/urandom")) {
-    con <- file("/dev/urandom", "rb", raw = TRUE)
-    on.exit(close(con))
-    return(readBin(con, "raw", 32L))
-  }
-  if (requireNamespace("openssl", quietly = TRUE)) {
-    return(openssl::rand_bytes(32L))
-  }
-  NULL
+  openssl::rand_bytes(32L)
 }
 
 # Not from the R stream: a seeded mask() must not determine it. Time, process
 # id and a temporary name can be enumerated, so they do not serve as a key.
 .new_owner_key <- function() {
-  bytes <- .system_entropy()
-  if (is.null(bytes)) {
-    return(character())
-  }
-  paste(as.character(bytes), collapse = "")
+  paste(as.character(.system_entropy()), collapse = "")
 }
 
 # Arguments of controls() from a plan, on either side of the boundary.
@@ -704,7 +692,7 @@ clone_plan <- function(m) {
   }
   if (!length(owner_key)) {
     .control_refuse(
-      "This recipe holds no key: it was masked without a plan, or where no system random source was available. Pass a private `seed`.",
+      "This recipe holds no key: it was masked without a plan, or by masque 0.18.0 or earlier where no system random source was available. Pass a private `seed`.",
       "seed"
     )
   }

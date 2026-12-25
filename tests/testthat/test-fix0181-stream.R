@@ -195,13 +195,3 @@ test_that("a string that is not a key is refused", {
     expect_error(.st_mask(bad), class = "masque_bad_seed_refusal")
   }
 })
-
-test_that("without a system random source the call warns and still differs", {
-  local_mocked_bindings(.system_entropy = function() NULL)
-  df <- .st_table()
-  r <- .st_roles(df)
-  expect_warning(a <- mask(df, r), class = "masque_weak_key")
-  b <- suppressWarnings(mask(df, r))
-  expect_false(identical(recipe(a)@key, recipe(b)@key))
-  expect_no_warning(mask(df, r, seed = 1L), class = "masque_weak_key")
-})

@@ -4,7 +4,7 @@
 #' `mask()` and friends never mutate the caller's `.Random.seed`. Used as
 #' the only stochastic-call boundary inside the package.
 #'
-#' @param seed Single integer, a key from `.fresh_key()`, or `NULL`. When
+#' @param seed Single integer, a key from `.new_owner_key()`, or `NULL`. When
 #'   `NULL`, the current RNG state is preserved (stochasticity happens, but
 #'   `.Random.seed` is restored after `expr` returns). When numeric, the seed is
 #'   set for the duration of `expr`. Under a key the generator starts from a
@@ -49,26 +49,6 @@ with_rng_state <- function(seed, expr) {
   is.character(x) && length(x) == 1L && grepl("^[0-9a-f]{64}$", x)
 }
 
-# A new key from the operating system. Without a system source the key still
-# differs from call to call, but it can be guessed, so the call warns.
-.fresh_key <- function() {
-  key <- .new_owner_key()
-  if (length(key)) {
-    return(key)
-  }
-  warning(warningCondition(
-    paste0(
-      "No system random source was found, so the key of this clone comes from ",
-      "the time and the process and could be guessed. Install openssl."
-    ),
-    class = "masque_weak_key"
-  ))
-  .sub_key(
-    paste(format(Sys.time(), "%Y-%m-%d %H:%M:%OS6"), Sys.getpid(), tempfile()),
-    "fallback"
-  )
-}
-
 # The key of one consumer: a digest, so it does not lead back to `key`.
 .sub_key <- function(key, label) {
   digest::digest(paste(key, label, sep = "\r"), algo = "sha256", serialize = FALSE)
@@ -88,7 +68,7 @@ with_rng_state <- function(seed, expr) {
 # What a caller's `seed` stands for: an integer, a recipe's key, or a new key.
 .resolve_seed <- function(seed) {
   if (is.null(seed)) {
-    return(.fresh_key())
+    return(.new_owner_key())
   }
   if (.is_key(seed)) {
     return(seed)
