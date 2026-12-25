@@ -12,7 +12,7 @@ Re-distributed in the `agridat` R package (Wright, K.). `agridat`'s
 collection of agricultural datasets covers historical field trials
 documented in textbooks and peer-reviewed publications; the underlying
 datasets are primary-literature public reference, included with the
-agridat package under GPL.
+agridat package, which is released under the MIT licence.
 
 This CSV ships under masque's MIT licence as a derivative work that
 re-formats but does not modify the values. Attribution chain:

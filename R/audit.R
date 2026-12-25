@@ -113,7 +113,7 @@
 #'   named list of per-table audit data.tables, printed table by table.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' r$role[r$col == "Species"] <- "covariate"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)

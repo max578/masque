@@ -24,7 +24,7 @@
 #'   \item any `NA` role (an `NA` *action* is allowed - it resolves to
 #'     the default for the row's role and kind);
 #'   \item an incompatible (role, action, kind) combination, e.g.
-#'     `design` + `scramble`, numeric + `alias`, `id` + `scramble`,
+#'     `design` + `scramble`, a numeric covariate + `alias`, `id` + `scramble`,
 #'     `other` + anything but keep / drop;
 #'   \item duplicate `col` entries;
 #'   \item if `df` supplied: any `df` column missing from `roles`, or
@@ -34,8 +34,8 @@
 #' Loud advisories (warnings, not errors):
 #'
 #' \itemize{
-#'   \item every action is `keep` - the "synthetic" would equal the
-#'     original byte-for-byte;
+#'   \item every action is `keep` - the "synthetic" would hold the
+#'     original's values;
 #'   \item the table was proposed for one mode but is being validated
 #'     for another and holds no record of its proposed actions (a
 #'     hand-built table): its actions are taken as-is.
@@ -43,7 +43,8 @@
 #'
 #' A table proposed for one mode and validated for another is re-resolved:
 #' each action still on its proposed default takes the new mode's default,
-#' an edited action is kept, and the changes are listed in a message.
+#' an edited action is kept, and the changes are listed in a message. A column
+#' dropped because its name suggests personal data stays dropped.
 #' Moving from `"null"` or `"collaborate"` to `"local"` also warns with
 #' `masque_mode_downgrade`.
 #'
@@ -59,7 +60,7 @@
 #'   table, invisibly.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' roles_validate(r, iris)
 #'
@@ -214,7 +215,7 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
   if (nrow(roles) > 0L && all(roles$action == "keep")) {
     cli::cli_warn(c(
       "Every action is {.val keep}: nothing will be masked.",
-      i = "The synthetic output will equal the original byte-for-byte."
+      i = "The synthetic output will hold the original's values."
     ), class = "masque_all_keep")
   }
 

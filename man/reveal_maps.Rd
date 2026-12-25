@@ -34,7 +34,7 @@ alias labels follow the scheme described under \code{alias} in \code{\link[=mask
 text, and \verb{<col>_KNNN} for a key shared across the tables of a set.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 r$role[r$col == "Species"] <- "covariate"
 m <- mask(iris, r, mode = "collaborate", seed = 1)

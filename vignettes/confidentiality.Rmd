@@ -38,8 +38,8 @@ your own machine.
 
 ## What
 
-The recipe holds the real labels, the original column names and the seed.
-With the synthetic it undoes every alias, so keep it with the original
+The recipe holds the real labels, the original column names and the seed or
+key. With the synthetic it undoes every alias, so keep it with the original
 data and never send it with the synthetic. The design assumes that only
 the *synthetic* crosses the trust boundary:
 
@@ -47,7 +47,7 @@ the *synthetic* crosses the trust boundary:
 |---|---|---|
 | Synthetic only | Original raw values | By default, every outcome and covariate value, replaced by independent draws. In the default and collaborate modes, treatment and categorical covariate labels replaced by codes, and ids and free text dropped. Categorical design labels are coded in the default mode, and in collaborate mode only a detected environment is. In collaborate mode, numerics are re-drawn from the observed distribution and jittered within a measurement step, so individual values may be near-exact copies, though not linked to their rows. Optionally, the column names |
 | Synthetic + recipe | Original raw values | Nothing: together they undo every alias |
-| Recipe only | Original raw values | The row values, which the recipe does not hold. It does hold the real labels, the original column names, the seed and each numeric column's range |
+| Recipe only | Original raw values | The row values, which the recipe does not hold. It does hold the real labels, the original column names, the seed or key, and each numeric column's exact range |
 | Synthetic + external side information | Identity of treatments / sites | Where labels are aliased or coded, the vocabulary and its order. A preserved design footprint or a `keep` column is recognisable, level frequencies are unchanged, and side information can often match them |
 | Conditional clone (`conditional = TRUE`) | Outcome mean of a treatment or design level | Nothing: the clone reproduces the outcome mean of each treatment, block and environment level. A level with only a few plots reveals close to its real mean; a level with a single plot is pooled with the other single-plot levels first |
 
@@ -74,7 +74,9 @@ experimental design and the pattern of missing values are kept exactly, and
 labels are replaced by codes. This is `mode = "null"`. It keeps none of
 the relationships among outcome and covariate values. The design layout,
 the joint pattern of missing cells and which columns are constant within
-a unit remain visible.
+a unit remain visible. A missing cell can itself be informative: a relapse
+date that is empty for every patient without a relapse gives the number of
+relapses in each arm. Drop such a column, or fill its gaps, before masking.
 
 If a pipeline needs those relationships, choose a mode that keeps them.
 `mode = "local"` is for the data owner's own development and keeps labels
@@ -85,13 +87,13 @@ audit run at mask time:
 | Knob | `mode = "null"` (default) | `mode = "local"` | `mode = "collaborate"` |
 |---|---|---|---|
 | Design columns | structure exact; categorical labels coded (`<col>_D001`), numeric columns kept | kept | kept; a categorical environment detected with high confidence is aliased |
-| Treatment labels, numeric doses included | aliased (`trt_001`) | kept | aliased (`trt_001`) |
+| Treatment labels, numeric doses included, once the column has the role `treatment` | aliased (`trt_001`) | kept | aliased (`trt_001`) |
 | Categorical covariate labels | drawn uniformly over the levels, coded (`<col>_L001`) | kept | aliased (`<col>_L001`) |
-| Numeric outcomes and covariates | drawn independently from a piecewise-linear curve through the 1st percentile, the deciles and the 99th percentile, so every draw lies between the 1st and 99th percentiles; whole numbers stay whole, and rounding can take one just outside; a column with fewer than 12 finite values takes the standard draw | Gaussian copula with empirical-quantile marginals (may emit observed values) | the same, plus within-resolution jitter, with whole numbers stochastically rounded. A value can fall up to half a measurement step outside the observed range, and a whole number up to one full step, so a column whose minimum is 0 can show -1. A conditional clone can go further, because it adds level effects after the draw |
+| Numeric outcomes and covariates | drawn independently from a piecewise-linear curve through the 1st percentile, the deciles and the 99th percentile, so every draw lies between the 1st and 99th percentiles; whole numbers stay whole, and rounding can take one just outside; a column with fewer than 12 distinct finite values takes the standard draw | Gaussian copula with empirical-quantile marginals (may emit observed values) | the same, plus within-resolution jitter, with whole numbers stochastically rounded. A value can fall up to half a measurement step outside the observed range, and a whole number up to one full step, so a column whose minimum is 0 can show -1. A conditional clone can go further, because it adds level effects after the draw |
 | Date / time columns | drawn independently within the approximate range, class preserved | row-permuted with class preserved | row-permuted with class preserved |
 | Identifiers (`id`) | dropped | kept | dropped |
-| Free text (`text`: a character column in which more than half the values are distinct) | dropped | kept | dropped |
-| Columns constant within a design unit | one independent draw per unit; the standard draw when fewer than 12 units are observed | one value per unit, drawn from the real unit values | one value per unit, jittered, or row by row when there are fewer than five units |
+| Free text (`text`: a character column with more distinct values than half its rows) | dropped | kept | dropped |
+| Columns constant within a design unit | one independent draw per unit, from the percentiles of the unit values; the standard draw when the units hold fewer than 12 distinct values | one value per unit, drawn from the real unit values | one value per unit, jittered, or row by row when there are fewer than five units |
 | NA mask | preserved cell-by-cell | preserved cell-by-cell | preserved cell-by-cell |
 | `conditional = TRUE` | refused | available | available |
 | `audit_mask()` | automatic at `mask()` time | on demand | automatic at `mask()` time |
@@ -133,7 +135,7 @@ knitr::kable(
 The site labels are codes and each site keeps its six plots. `soil` is
 drawn uniformly over three coded levels. The sowing dates are drawn within
 the range of the real ones. Rainfall is constant within each site, so it
-gets one draw per site. Four sites are fewer than the twelve observed
+gets one draw per site. Four sites are fewer than the twelve distinct
 values a summary draw needs, so rainfall takes the standard draw and
 `mask()` warns. The free-text `note` is dropped. The missing
 yields stay in the same rows, and every drawn yield lies within the 1st
@@ -164,11 +166,8 @@ knitr::kable(
 )
 ```
 
-Two columns with the same type flags draw the same values under one seed,
-whatever their means, because the flags are all a standard draw reads.
-
 The summary is small, but it is not nothing. Three facts bound what it
-gives away. A column of eleven or fewer finite values can be read back
+gives away. A column of eleven or fewer distinct values can be read back
 exactly from its eleven points, which is why such a column takes the
 standard draw. Below 101 values the 1st percentile is interpolated from
 the minimum, so the minimum enters the summary, and the maximum enters
@@ -247,15 +246,17 @@ A dose or a nitrogen rate is a numeric treatment. Its values are often the
 most recognisable part of a trial, so the default and collaborate modes
 alias them, as they do treatment labels. The clone carries `trt_001`,
 `trt_002`, ... as text, and the recipe turns them back into the exact
-numbers:
+numbers. A column named `dose` is taken as a treatment by its name. Any other
+needs the role set, as for `nitro` here:
 
-```{r numeric-treatment}
+```{r numeric-treatment, warning = FALSE}
 rates <- data.frame(
   block = factor(rep(seq_len(4L), each = 5L)),
   nitro = rep(c(0, 0.2, 0.4, 0.6, 0.8), 4L)
 )
 rates$yield <- round(80 + 40 * rates$nitro + rnorm(20L, sd = 5), 1)
 plan_rates <- propose_roles(rates, mode = "collaborate")
+plan_rates <- set_role(plan_rates, "nitro", role = "treatment")
 m_rates <- mask(rates, plan_rates, mode = "collaborate", seed = 1L)
 knitr::kable(
   head(synthetic(m_rates), 5L),
@@ -408,7 +409,9 @@ treatment crossed with every retained design column is seventy-two cells
 of one row. `mask()` therefore walks a **coarsening ladder**: it drops
 design columns until the cells hold at least five rows. Treatment columns
 are never dropped. Rows still in cells that are too small at the last
-rung are pooled into one fallback stratum.
+rung are pooled into one fallback stratum. In collaborate mode a column with
+fewer than five observed values in a cell is drawn from the whole column
+there, with a `masque_conditional_sparse` warning.
 
 The default ladder (`ladder = "hierarchy"`) drops plot row and column
 positions first, then blocking columns, then environment columns, so a
@@ -501,7 +504,7 @@ such a column would vary inside the trial, which no real trial does.
 and synthesises the column once per unit, writing each unit's new value to
 all its rows. That unit is the column's *grain*:
 
-```{r grain}
+```{r grain, warning = FALSE}
 set.seed(3)
 trials <- data.frame(
   trial = factor(rep(sprintf("T%d", seq_len(8L)), each = 12L)),
@@ -513,6 +516,7 @@ trials$rainfall <- trial_rain[as.integer(trials$trial)]
 trials$yield <- round(2 + trials$rainfall / 200 + rnorm(96L, sd = 0.4), 2)
 
 plan_trials <- propose_roles(trials, mode = "collaborate")
+plan_trials <- set_role(plan_trials, "gen", role = "treatment")
 by_unit <- mask(trials, plan_trials, mode = "collaborate", seed = 1L)
 by_row <- mask(trials, plan_trials, mode = "collaborate", seed = 1L,
                grain = FALSE)
@@ -667,8 +671,9 @@ Nothing is written. The two flagged columns are named in the message, and the re
 out (re-role, alias, or drop the column, then mask again). A data owner
 who has reviewed the findings and still wants to proceed can pass
 `allow_high = TRUE`. The override is itself raised as a classed
-`masque_high_override` warning and recorded in the recipe's warnings, so
-the exception stays on record.
+`masque_high_override` warning. `masque(out = )` also records it in the
+recipe's warnings. `write_set()` and `handover()` do not, so keep a note of
+it when you use those.
 
 Each column is also graded on how far its row-by-row match with the
 original exceeds what chance gives.
@@ -731,7 +736,8 @@ mask(tiny, propose_roles(tiny, mode = "collaborate"), mode = "collaborate",
      seed = 1L)
 ```
 
-Local mode warns instead. Kept, aliased and dropped columns are not
+The same refusal covers a longer table when a scrambled column has only one
+to four observed values. Local mode warns instead. Kept, aliased and dropped columns are not
 re-simulated, and factor and character noise draws codes only, so a short
 lookup table of site codes masks in any mode. A logical noise column
 counts towards the floor, because it is drawn over the values it holds.
@@ -751,11 +757,13 @@ When several tables share a key, `mask_set()` aliases that key
 *identically across all of them* so the synthetic tables still join.
 Permuting the key separately in each table would break the join.
 
-```{r set}
+```{r set, warning = FALSE}
 set_dir <- system.file("extdata", "met_set", package = "masque")
 tabs <- read_set(set_dir)
 tabs$agronomy[, year := factor(year)]
-ms <- mask_set(tabs, mode = "collaborate", seed = 1L, quiet = TRUE)
+plans <- lapply(tabs, propose_roles, mode = "collaborate")
+plans <- lapply(plans, set_role, "gen", role = "treatment")
+ms <- mask_set(tabs, roles = plans, seed = 1L, quiet = TRUE)
 ag <- synthetic(ms)$agronomy
 qa <- synthetic(ms)$quality
 join_survives <- setequal(unique(ag$gen), unique(qa$gen))
@@ -766,7 +774,9 @@ head(unique(ag$gen), 3L)
 `year` is converted to a factor first. As a number it would be kept
 with its real values, with a warning, because masque does not propose
 aliasing for a numeric environment column. A linked key gets aliases of the form `<col>_K001`,
-such as `gen_K001`, from one map shared by every table.
+such as `gen_K001`, from one map shared by every table. Tables are linked
+where their values overlap. A table that shares no value with the others is
+left out of the link, and `mask_set()` warns, because its codes will not join.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one
@@ -777,9 +787,12 @@ table.
 ### Geographic coordinates
 
 Latitude and longitude are treated as sensitive: `propose_roles()` flags a
-column whose name looks like a coordinate (`gps`, `lat`/`latitude`,
-`lon`/`longitude`) as `pii_suspected` and proposes `drop`. Dropping is the
-safest choice when the synthetic does not need locations.
+column whose name holds a coordinate word (`gps`, `lat`, `lon`, `long`,
+`easting`, as in `site_lat` or `Lat1`) as `pii_suspected` and proposes
+`drop`. Dropping is the safest choice when the synthetic does not need
+locations. The names `x`, `y`, `coord_x`, `east` and `north` are not flagged,
+because field layouts use them for plot positions. If they hold a real
+position, drop them yourself.
 
 **A coordinate is masked unless told otherwise.** If a column with a
 coordinate-like name is left at `keep`, `mask()` stops. There are three ways to say what happens to it:
@@ -833,10 +846,12 @@ drawn per site and applied to every row of that site, so a table holding
 many rows per physical place (plots within a trial, samples within a
 paddock) comes back with one masked coordinate per place, exactly as the
 source table has one true coordinate per place. By default a site is a set
-of rows sharing an identical input coordinate, which needs no user action
-and cannot alter genuinely point-level data. Where a site's recorded
-coordinates differ slightly between rows, passing the site columns to `by`
-consolidates the group to its centroid.
+of rows sharing an identical input coordinate, which needs no user action.
+Where a site's recorded coordinates differ between rows, pass the site
+columns to `by`, which moves the group to one displaced centroid. This
+matters most for points recorded one by one within a single field. Without
+`by` each point moves on its own, and the mean of the displaced points stays
+close to the middle of the real field.
 
 ```{r geo-by, eval = requireNamespace("maps", quietly = TRUE)}
 plots <- data.frame(
@@ -873,23 +888,24 @@ coordinate inside a table the caller believes is masked.
 
 Declaring the pair to `mask()` applies the same displacement as part of
 masking, so the coordinates never pass through the copula. For a table
-with coordinate columns `GPS_S` and `GPS_E` and a `TRIAL` column, the call
+with coordinate columns `lat` and `lon` and a `trial` column, the call
 looks like this:
 
 ```{r geo-mask, eval = FALSE}
-plan <- set_role(plan, c("GPS_S", "GPS_E"), action = "keep")
+plan <- set_role(plan, c("lat", "lon"), action = "keep")
 m <- mask(df, plan, mode = "collaborate",
-          coords = list(list(lat = "GPS_S", lon = "GPS_E", by = "TRIAL")),
+          coords = list(list(lat = "lat", lon = "lon", by = "trial")),
           seed = 1L)
 ```
 
-The recipe records the grouping each declared pair was masked under, so the recipe records the site grouping used for each declared pair. A coordinate
+The recipe records the site grouping used for each declared pair. A coordinate
 declared to `coords` is retained in the synthetic, so `audit_mask()`
 reports it as *medium*, noting that the column was displaced in place. A
 coordinate kept with its real values would be HIGH.
 
 `synthesise_geospatial()` instead re-anchors points around fake centroids
-you supply for each region.
+you supply for each region. The region column must keep its real labels, so
+set its action to `keep` in a default clone.
 
 **How far to displace.** The right magnitude is not a constant. It is
 calibrated to the density of the entities being protected, so that the

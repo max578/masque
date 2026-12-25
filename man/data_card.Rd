@@ -96,7 +96,7 @@ the same bytes.
 }
 
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Species", role = "treatment", action = "alias")
 r <- set_role(r, "Sepal.Length", role = "outcome")
 m <- mask(iris, r, seed = 1)

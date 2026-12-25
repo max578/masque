@@ -125,7 +125,7 @@ As a reference point, a collaborate-mode clone of \code{agridat::besag.met}
 column, and none of its yields equals the original value.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 r$role[r$col == "Species"] <- "covariate"
 m <- mask(iris, r, mode = "collaborate", seed = 1)

@@ -39,7 +39,10 @@
 #' `action` sets the masking depth per column:
 #'
 #' \describe{
-#'   \item{`keep`}{Byte-identical pass-through, in every mode.}
+#'   \item{`keep`}{The column passes through with its values, class, factor
+#'     levels, time zone and units. Other attributes, such as variable labels,
+#'     are left out. [mask()] with `clean = "auto"` trims blanks around labels
+#'     first.}
 #'   \item{`noise`}{Outcome, covariate and date columns: replace the values
 #'     with independent draws that use only a coarse summary of the column;
 #'     categorical levels become codes. The default in null mode.}
@@ -65,28 +68,34 @@
 #' design columns take `keep`, and id, text and unsupported columns take
 #' `drop`.
 #'
-#' 1. PII-pattern column names (`contact`, `email`, `phone`, `gps`,
-#'    `latitude` / `longitude`, `postcode`, `ssn`, `password`, `owner`,
-#'    `farmer`, `operator`, etc., case-insensitive substring) ->
+#' 1. PII-pattern column names (`contact`, `email`, `phone`, `postcode`,
+#'    `ssn`, `password`, `owner`, `farmer`, `operator`, etc.) and names that
+#'    hold a coordinate word (`gps`, `lat`, `latitude`, `lon`, `long`,
+#'    `longitude`, `easting`, `utm`, as in `site_lat`, `lat_dd` or `Lat1`) ->
 #'    `pii_suspected = TRUE` and action `drop` in **every** mode.
-#'    Re-role deliberately if the column must survive.
-#' 2. Date / POSIXct / POSIXlt / difftime columns -> role `date`,
-#'    action `scramble` (row permutation).
-#' 3. ID-pattern names (`\\bid\\b`, `_id$`, `^id_`) -> role `id`; kept
-#'    in local mode, dropped in collaborate mode.
+#'    Re-role deliberately if the column must survive. `x`, `y`, `coord_x`,
+#'    `east` and `north` are not matched, because field layouts use them for
+#'    plot positions.
+#' 2. Date / POSIXct / difftime columns -> role `date`, action `scramble`
+#'    (row permutation). Convert POSIXlt with [as.POSIXct()] first.
+#' 3. ID-pattern names (the word `id`, as in `plot_id`, `id_plot` or
+#'    `PatientID`) -> role `id`; kept in local mode, dropped in null and
+#'    collaborate mode.
 #' 4. Design-pattern names (`rep`, `block`, `row`, `col(umn)?`,
 #'    `range`, `plot(no)?`, `site`, `site_name`, `trial_site`,
 #'    `env(ironment)?`, `trial`, `year`, `season`, `colrep`, `tos`; the
 #'    two-word names also spaced or dotted, as in `Site Name` and
 #'    `Site.Name`) -> role `design`, action `keep`.
 #' 5. Treatment-pattern names (`treatment`, `variety`, `cultivar`,
-#'    `genotype`, `^trt`, `^dose`) -> role `treatment`; kept in local
-#'    mode, aliased in collaborate mode.
+#'    `genotype`, `^trt`, and `dose` as the whole name) -> role
+#'    `treatment`; kept in local mode, aliased in collaborate mode.
 #' 6. Numeric columns with an outcome-pattern name (`yield`, `yield_t_ha`,
 #'    `Yield..t.ha.`, `grain_yield`, `response`, `outcome`) -> role
 #'    `outcome`, action `scramble`.
-#' 7. Character columns with > 50% unique values on non-NA -> role
-#'    `text`; kept in local mode, dropped in collaborate mode.
+#' 7. Character columns whose distinct values number more than half the
+#'    rows -> role `text`; kept in local mode, dropped in collaborate mode.
+#'    Missing cells count as rows, so a comment column that is more than half
+#'    empty is not recognised: give it the role `text` yourself.
 #' 8. Unsupported classes -> role `other`, action `keep`, with a note.
 #' 9. Everything else -> role `covariate`, action `scramble`. Re-role
 #'    other response variables as `outcome`.
@@ -94,12 +103,19 @@
 #' No outcome is required: with no column roled `outcome`, the copula
 #' simply re-simulates all scrambled numeric columns jointly.
 #'
-#' Since masque 0.3.0, [propose_roles()] also calls [detect_design()] by
-#' default (`detect = TRUE`) and applies the detected design's
-#' `recommended_roles` on top of the name-based heuristic, re-resolving
-#' the default action for any promoted column. The design summary is
-#' stashed as `attr(roles, "design")`. Pass `detect = FALSE` for the
-#' name-only heuristic.
+#' [propose_roles()] also calls [detect_design()] by default
+#' (`detect = TRUE`), which suggests roles from the structure of the table.
+#' The design summary is kept as `attr(roles, "design")`. Pass
+#' `detect = FALSE` for the name-only heuristic.
+#'
+#' In local mode the suggestions are applied. In null and collaborate mode a
+#' column whose name is not a design or treatment name keeps its proposed role
+#' when the suggestion is a treatment or a design column that would be kept,
+#' because either would leave the column's values, or their pattern over the
+#' rows, in the clone. The column's note names the suggestion, and a
+#' `masque_detected_role_not_applied` warning gives the [set_role()] call that
+#' applies it. A genotype column called `gen` is a common case: confirm it with
+#' `set_role(roles, "gen", role = "treatment")`, or its values are redrawn.
 #'
 #' For a column without a treatment-pattern name, a treatment hint from the
 #' design rules is applied only when the column is crossed with a design

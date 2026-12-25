@@ -38,7 +38,10 @@
 #' @section Behaviour by action:
 #'
 #' \describe{
-#'   \item{`keep`}{Byte-identical pass-through, in every mode.}
+#'   \item{`keep`}{The column passes through with its values, class, factor
+#'     levels, time zone and units. Other attributes, such as variable labels,
+#'     are left out. `clean = "auto"` trims blanks around labels
+#'     first.}
 #'   \item{`scramble`}{Numeric outcome / covariate columns are
 #'     re-simulated jointly via a Gaussian copula on the global Pearson
 #'     covariance, with empirical-quantile marginals. Categorical, date,
@@ -60,21 +63,22 @@
 #'     drawn uniformly over their levels, which are replaced by codes
 #'     `<col>_LNNN`. A logical column stays logical and is drawn uniformly
 #'     over the values it holds, so a logical that is always `TRUE` stays
-#'     `TRUE` (with a `masque_noise_single_value` warning, as for a numeric
-#'     column with one observed value). A column constant within a design
-#'     unit gets one draw per unit. The default for these roles in null
-#'     mode.}
+#'     `TRUE` (with a `masque_noise_single_value` warning). A column constant
+#'     within a design unit gets one draw per unit. The default for these
+#'     roles in null mode.}
 #' }
 #'
-#' Summary noise needs at least 12 finite values, since eleven or fewer are
-#' recovered exactly from the eleven summary points. A shorter numeric, date
-#' or logical noise column takes the standard draw instead, with a
-#' `masque_noise_small_sample` warning; for a column constant within a
-#' design unit the count is of units with an observed value.
+#' Summary noise needs at least 12 distinct finite values, since eleven or
+#' fewer are recovered exactly from the eleven summary points. A numeric or
+#' date column with fewer takes the standard draw instead, with a
+#' `masque_noise_small_sample` warning. A score from 1 to 5 is such a column,
+#' however many rows it has, and its clone can leave the range 1 to 5. For a
+#' column constant within a design unit, the values counted are those of the
+#' units. A logical column needs 12 observed cells.
 #'
-#' The NA mask of every retained column is preserved cell-by-cell, and
-#' `NaN`, `Inf` and `-Inf` cells are kept in place like the missing cells.
-#' A `POSIXlt` column is returned as `POSIXct`. An `integer64` column that
+#' The NA mask of every retained column is preserved cell-by-cell. In a noise
+#' column `NaN`, `Inf` and `-Inf` cells also stay in place. Convert a
+#' `POSIXlt` column with [as.POSIXct()] first. An `integer64` column that
 #' would be read (any action other than `keep` or `drop`) is refused with
 #' `masque_integer64_refusal`; convert it with `as.numeric()` or
 #' `as.character()` first. RNG state is preserved across the call. Null
@@ -106,7 +110,9 @@
 #'   mode warns with `masque_too_few_rows`. A logical noise column counts,
 #'   since it is drawn over the values it holds. Kept, aliased and dropped
 #'   columns are not re-simulated, and factor and character noise draws
-#'   codes only, so a short lookup table of those masks in any mode.
+#'   codes only, so a short lookup table of those masks in any mode. The same
+#'   refusal covers a longer table in which a scrambled column has only one to
+#'   four observed values.
 #' @param seed `NULL` (default), an integer, or the key of an earlier recipe.
 #'   With `NULL` each call draws a fresh 256-bit key from the operating system,
 #'   so two calls give two clones, whatever `set.seed()` was called before. The
@@ -153,8 +159,9 @@
 #'   columns are never dropped. Whatever remains below that floor is pooled
 #'   into a global fallback. In null and collaborate mode a column with fewer
 #'   than five observed values in a stratum is drawn from the whole column
-#'   there, with a `masque_conditional_sparse` warning. The rung reached is recorded on the recipe as
-#'   `conditioning_used`, the columns given up as `conditioning_dropped`,
+#'   there, with a `masque_conditional_sparse` warning. The rung reached is
+#'   recorded on the recipe as `conditioning_used`, the columns given up as
+#'   `conditioning_dropped`,
 #'   the pooled share as `fallback_frac`, and any coarsening or residual
 #'   pooling raises a classed `masque_conditional_degraded` warning --
 #'   including the case where no treatment or design column survives at
@@ -285,14 +292,15 @@
 #'   percentile, deciles and 99th percentile, interpolated linearly, so every
 #'   draw lies between the 1st and 99th percentiles. Whole numbers stay
 #'   whole, and the rounding can take a value just outside those
-#'   percentiles. A column with fewer than 12 finite values takes the
+#'   percentiles. For a column constant within a design unit, the percentiles
+#'   are those of the unit values, so a unit with few rows counts as much as a
+#'   large one. A column with fewer than 12 distinct finite values takes the
 #'   standard draw (see Details). `"standard"` reads only the column's type
 #'   and draws on a fixed
 #'   scale: a proportion from Beta(2, 2), a non-negative number from
 #'   Gamma(2, 1), other numbers from N(0, 1), 0/1 values from Bernoulli(0.5),
 #'   counts from Poisson(5) and dates uniformly within the year 2000.
-#'   Columns with the same type flags draw the same values under one seed,
-#'   whatever their means. Categorical columns are drawn uniformly over their
+#'   The means and spreads of the real values play no part. Categorical columns are drawn uniformly over their
 #'   levels either way.
 #' @param quiet Single logical. `TRUE` silences the `masque_mode_downgrade`
 #'   warning raised when a roles table prepared for `"null"` or
@@ -309,10 +317,11 @@
 #'   name, is an error.
 #'
 #' @return A `masque` S7 object. Use [synthetic()] and [recipe()] to
-#'   extract the components.
+#'   extract the components. The synthetic table is a new `data.table`, with
+#'   no key, index or other table attribute of `df`.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' m <- mask(iris, r, seed = 1)
 #' head(synthetic(m))

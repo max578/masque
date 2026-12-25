@@ -94,6 +94,25 @@ existing signatures. The track record so far:
   collaborate mode) and for `mask_set()` link aliases made with a seed. A
   kept outcome audits HIGH in collaborate mode. Recipes saved by 0.15.0
   still load and apply. **Behaviour changes, listed first in `NEWS.md`.**
+- `0.17.0`: new exports `control_spec()`, `controls()`, `control_table()`,
+  `masque_plan()`, `clone_plan()`, `save_plan()`, `read_plan()`, `handover()`.
+  `mask(conditional = )` also takes `"design"` or column names, and `roles`
+  also takes a plan. **A site's coordinate displacement changes under the same
+  seed**, because the draw is now keyed on the site's value, so a rebuild is a
+  new release of those sites. No signature breaks.
+- `0.17.1`: requires S7 1.0.0 or later. **No signature breaks.**
+- `0.18.0`: the default mode is the new `"null"`, whose clone keeps only the
+  design and the missing-value pattern. `mode = "local"` in `propose_roles()`
+  restores the earlier default. New action `noise`, and new argument `noise`
+  in `mask()` and `mask_set()`. **Breaking change, listed first in
+  `NEWS.md`.**
+- `0.18.1`: a fix release with no signature change. A call without `seed`
+  gives a different clone each time, and `set.seed()` no longer repeats it.
+  Set clones change under every seed. In null and collaborate mode a
+  treatment found only by `detect_design()` has to be confirmed with
+  `set_role()`. Unknown keys in a `coords` entry, and a `links` name that
+  cannot be linked, stop the call. **Behaviour changes, listed first in
+  `NEWS.md`.**
 
 Additive by intent is not frozen: before 1.0 a release may break an
 existing signature when a design flaw surfaces, but every such change must
@@ -106,13 +125,6 @@ be:
 If you depend on `masque` before 1.0, set a version floor in `DESCRIPTION`
 (`Imports: masque (>= 0.14.0)`) and record the exact version with `renv`
 (`renv::snapshot()`).
-
-- `0.17.0`: new exports `control_spec()`, `controls()`, `control_table()`,
-  `masque_plan()`, `clone_plan()`, `save_plan()`, `read_plan()`, `handover()`.
-  `mask(conditional = )` also takes `"design"` or column names, and `roles`
-  also takes a plan. **A site's coordinate displacement changes under the same
-  seed**, because the draw is now keyed on the site's value, so a rebuild is a
-  new release of those sites. No signature breaks.
 
 ## 1.0 and after
 
@@ -134,8 +146,8 @@ data, so it has to keep working when `masque` is upgraded.
 ## Versioning and tags
 
 `masque` uses [Semantic Versioning 2.0.0](https://semver.org/). Every
-release is git-tagged `vX.Y.Z` on `main`; the tag is annotated and carries
-the NEWS.md entry as its message.
+release since 0.2.0 is git-tagged `vX.Y.Z`, except 0.9.0, 0.9.1 and 0.15.0,
+which have no tag. `NEWS.md` holds the notes for each release.
 
 ## Reporting an unintended break
 

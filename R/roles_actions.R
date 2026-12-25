@@ -16,14 +16,15 @@
 #'   `"design"`, `"treatment"`, `"outcome"`, `"covariate"`, `"date"`,
 #'   `"id"`, `"text"`, `"other"`.
 #' @param action Optional single action to assign to all of `cols`. One
-#'   of `"keep"`, `"scramble"`, `"alias"`, `"drop"`. When `NULL` (the
+#'   of `"keep"`, `"noise"`, `"scramble"`, `"alias"`, `"drop"`;
+#'   [role_options()] lists the pairs each kind accepts. When `NULL` (the
 #'   default) and `role` was supplied, the action is re-resolved to the
 #'   default for the new role.
 #'
 #' @return The edited roles table.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' r <- set_role(r, "Species", action = "keep")
 #' r[, c("col", "role", "action")]

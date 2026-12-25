@@ -40,7 +40,9 @@
 #' `masque` gives no formal privacy guarantee such as differential privacy.
 #' A default copy is drawn from a coarse summary of each column and keeps no
 #' relationship between columns. A local or collaborate copy keeps more of
-#' the real structure, and in collaborate mode no real value appears in it.
+#' the real structure and can hold real values: design columns keep their
+#' labels unless aliased, dates are the real dates in another row order, and a
+#' re-simulated number can equal an observed one.
 #' See `vignette("confidentiality", package = "masque")` for the full threat
 #' model and limitations.
 #'

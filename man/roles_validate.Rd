@@ -47,7 +47,7 @@ Hard errors:
 \item any \code{NA} role (an \code{NA} \emph{action} is allowed - it resolves to
 the default for the row's role and kind);
 \item an incompatible (role, action, kind) combination, e.g.
-\code{design} + \code{scramble}, numeric + \code{alias}, \code{id} + \code{scramble},
+\code{design} + \code{scramble}, a numeric covariate + \code{alias}, \code{id} + \code{scramble},
 \code{other} + anything but keep / drop;
 \item duplicate \code{col} entries;
 \item if \code{df} supplied: any \code{df} column missing from \code{roles}, or
@@ -57,8 +57,8 @@ any \code{roles} column missing from \code{df}.
 Loud advisories (warnings, not errors):
 
 \itemize{
-\item every action is \code{keep} - the "synthetic" would equal the
-original byte-for-byte;
+\item every action is \code{keep} - the "synthetic" would hold the
+original's values;
 \item the table was proposed for one mode but is being validated
 for another and holds no record of its proposed actions (a
 hand-built table): its actions are taken as-is.
@@ -66,12 +66,13 @@ hand-built table): its actions are taken as-is.
 
 A table proposed for one mode and validated for another is re-resolved:
 each action still on its proposed default takes the new mode's default,
-an edited action is kept, and the changes are listed in a message.
+an edited action is kept, and the changes are listed in a message. A column
+dropped because its name suggests personal data stays dropped.
 Moving from \code{"null"} or \code{"collaborate"} to \code{"local"} also warns with
 \code{masque_mode_downgrade}.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Sepal.Length", role = "outcome")
 roles_validate(r, iris)
 

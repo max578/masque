@@ -19,7 +19,7 @@ Never share alongside the synthetic. By default \code{print(recipe(m))}
 redacts all level maps; use \code{\link[=reveal_maps]{reveal_maps()}} for an explicit reveal.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 m <- mask(iris, r, seed = 1)
 recipe(m)

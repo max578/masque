@@ -39,7 +39,9 @@ of column names to treat as cross-table links, or \code{FALSE} to disable
 linking entirely (each table masked independently). When \code{NULL}
 (default), links are detected automatically. A character vector
 replaces the automatic links, so a key must be named too, and a noise
-column named there is aliased from its real values instead of drawn.}
+column named there is aliased from its real values instead of drawn. A
+named column that no two tables can be linked on, because the types differ
+or no value is shared, stops the call with \code{masque_bad_links_refusal}.}
 
 \item{mode}{One of \code{"null"}, \code{"local"} or \code{"collaborate"}. When omitted
 and \code{roles} are supplied, inherit their common mode. Tables prepared for
@@ -77,7 +79,8 @@ it.}
 \code{"standard"}; passed to each \code{\link[=mask]{mask()}} call.}
 
 \item{quiet}{Logical; suppress the link / hygiene report, including the
-hint that a table looks like documentation.}
+hint that a table looks like documentation. Warnings, including the one
+for a table left out of a link, are still raised.}
 
 \item{sheets}{For an Excel workbook, the sheets to read (default: all);
 passed to \code{\link[=read_set]{read_set()}}.}
@@ -119,6 +122,9 @@ original values map to identical aliases in every table. The aliases
 read \verb{<col>_K001}, \verb{<col>_K002}, ..., assigned at random and, when \code{seed}
 is set, the same for the same seed. Set a linked column's action to
 \code{keep} in its roles table to pass it through unmasked instead.
+
+A table whose values in the column overlap no other table's is left out of
+the link and masked on its own, with a \code{masque_table_not_linked} warning.
 }
 
 \examples{
@@ -133,7 +139,7 @@ tables <- list(
     rainfall = c(420, 560, 390, 610, 480)
   )
 )
-roles <- lapply(tables, propose_roles, mode = "collaborate")
+roles <- lapply(tables, propose_roles, mode = "collaborate", detect = FALSE)
 roles <- lapply(roles, set_role, "site", action = "alias")
 m <- mask_set(tables, roles = roles, seed = 1, quiet = TRUE)
 synthetic(m)$plots$site

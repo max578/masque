@@ -57,7 +57,7 @@ Every column in the masking plan has a `role` and an `action`, proposed by
 column is: `design`, `treatment`, `outcome`, `covariate`, `date`, `id`,
 `text` or `other`. The action says what happens to it:
 
-* `keep` passes it through unchanged.
+* `keep` passes its values through unchanged.
 * `noise` replaces it with independent draws that use nothing from its
   values beyond a coarse summary.
 * `scramble` re-simulates numerics through a Gaussian copula and shuffles
@@ -81,23 +81,28 @@ In more detail, the default clone:
   become codes such as `block_D001`, and numeric design columns such as
   row, column or plot number are kept as they are.
 * replaces treatment labels with codes such as `trt_001`. Each plot keeps
-  its treatment.
+  its treatment. A column is a treatment when its name says so (`variety`,
+  `genotype`, `dose`) or when you give it that role.
 * draws each numeric outcome and covariate, and each date column,
   independently from a distribution built on the column's 1st percentile,
   deciles and 99th percentile. Every value lies between the 1st and 99th
-  percentiles, apart from the rounding that keeps whole numbers whole.
+  percentiles, apart from the rounding that keeps whole numbers whole. A
+  column with fewer than 12 distinct values, such as a score from 1 to 5, is
+  drawn on a fixed scale instead, with a warning.
 * draws each categorical covariate uniformly over its levels, relabelled as
   codes such as `soil_L001`. A logical column is drawn uniformly over the
   values it holds.
 * draws a column that is constant within a design unit, such as a
-  site-level rainfall, once per unit.
+  site-level rainfall, once per unit, from the percentiles of the unit
+  values.
 * is audited for leakage when it is made.
 * keeps the missing values in the same cells, and each column's storage
   class.
 * drops columns that look like identifiers (by name, such as `plot_id`),
   columns whose names suggest personal information (`email`, `phone`,
-  `owner`), free text (a character column in which more than half the
-  values are distinct) and columns of a class `masque` cannot simulate.
+  `owner`) or a position (`lat`, `site_lon`), free text (a character column
+  with more distinct values than half its rows) and columns of a class
+  `masque` cannot simulate.
 
 Beyond the design and the treatment allocation, it keeps no relationship
 between columns, including the one between treatment and outcome, so it
@@ -138,15 +143,32 @@ knitr::kable(
 )
 ```
 
-```{r one-call-mask}
-m <- masque(df, seed = 5L, ask = FALSE)
+`propose_roles()` proposes the masking plan:
+
+```{r one-call-plan}
+plan <- propose_roles(df)
 ```
 
-`ask = FALSE` skips the interactive review, as a vignette must. In an
-interactive console, `masque(df)` shows the proposed plan and asks whether
-to proceed, edit or stop. The messages above are the summary `masque()`
-prints for every guided run: the mode, the number of columns masked and
-the leakage-audit tally.
+`gen` holds the genotypes, but the name does not say so. The structure of
+the table suggests a treatment. Keeping a treatment leaves its allocation to
+the plots in the clone, so the package asks the data owner to confirm it. The
+warning gives the call:
+
+```{r one-call-mask}
+plan <- set_role(plan, "gen", role = "treatment")
+m <- masque(df, roles = plan, seed = 5L, ask = FALSE)
+```
+
+Without that call `gen` is treated as a covariate, and its values are
+redrawn. The messages above are the summary `masque()` prints for every
+guided run: the mode, the number of columns masked and the leakage-audit
+tally.
+
+In an interactive console, `masque(df)` on its own proposes the plan, shows
+it, and asks whether to proceed, edit or stop. The vignette passes a `seed`
+so that its output repeats. Leave `seed` out for a clone that will be handed
+over, because an integer seed can be found from the clone. The recipe holds
+what is needed to repeat it.
 
 The result carries the synthetic data and the private recipe:
 
@@ -184,8 +206,11 @@ through the copula and keeps the design labels. With only one
 re-simulated numeric column (`yield`), there is no correlation for the
 copula to keep, so the visible difference is that the design labels stay:
 
-```{r one-call-collaborate}
-m_collab <- masque(df, mode = "collaborate", seed = 2L, ask = FALSE)
+```{r one-call-collaborate, warning = FALSE}
+plan_for <- function(mode) {
+  set_role(propose_roles(df, mode = mode), "gen", role = "treatment")
+}
+m_collab <- masque(df, roles = plan_for("collaborate"), seed = 2L, ask = FALSE)
 knitr::kable(
   head(synthetic(m_collab)),
   caption = paste0(
@@ -195,32 +220,29 @@ knitr::kable(
 )
 ```
 
-The masking plan each mode proposes for this trial:
+The masking plan of each mode for this trial, with `gen` as the treatment:
 
-```{r plan-modes}
-plan_null <- propose_roles(df)
+```{r plan-modes, warning = FALSE}
 knitr::kable(
   data.frame(
-    col = plan_null$col,
-    role = plan_null$role,
-    null = plan_null$action,
-    local = propose_roles(df, mode = "local")$action,
-    collaborate = propose_roles(df, mode = "collaborate")$action
+    col = plan$col,
+    role = plan$role,
+    null = plan$action,
+    local = plan_for("local")$action,
+    collaborate = plan_for("collaborate")$action
   ),
-  caption = "The action each mode proposes for each column of the trial."
+  caption = "The action each mode takes on each column of the trial."
 )
 ```
 
 ### The masking plan: roles and actions
 
-Under the one-call path, `masque()` built the roles table without asking.
-Building it yourself lets you review and change it first:
+The plan is a table with one row per column of the data:
 
 ```{r plan}
-plan <- propose_roles(df)
 knitr::kable(
   plan[, c("col", "role", "action", "kind")],
-  caption = "The proposed masking plan for the alpha-design trial."
+  caption = "The masking plan for the alpha-design trial."
 )
 ```
 
@@ -302,7 +324,7 @@ plan[col == "paddock", pii_suspected := TRUE]
 ```
 
 Passing a plan to `mask()`, or to `masque(df, roles = plan)`, runs it.
-Here is the proposed plan as it stands:
+Here is the plan with `gen` as the treatment:
 
 ```{r mask}
 m <- mask(df, plan, seed = 1L)
@@ -337,24 +359,28 @@ folder, an `.xlsx` file, or a named list of tables and it masks every
 table at once, aliasing any shared key (a site code, a genotype name)
 *identically across tables* so a join of the synthetic tables still works.
 
-```{r set}
+`masque(set_dir)` is enough to mask a folder. On this one it warns about two
+columns. `gen` has to be confirmed as the treatment, as before. `year` is an
+environment column, but it is numeric, so its real values would be kept.
+Converting it to a factor replaces them with codes. Both are settled by
+reading the tables and building the plans first:
+
+```{r set, warning = FALSE}
 set_dir <- system.file("extdata", "met_set", package = "masque")
-ms <- masque(set_dir, seed = 1L, ask = FALSE)
+tabs <- read_set(set_dir)
+tabs$agronomy[, year := factor(year)]
+plans <- lapply(tabs, propose_roles)
+plans <- lapply(plans, set_role, "gen", role = "treatment")
+ms <- masque(tabs, roles = plans, seed = 1L, ask = FALSE)
 ms
 ```
 
 The environment column `env` and the genotype column `gen` appear in both
-tables and are masked to the same codes in each, so the `agronomy` and `quality` tables still join. A key shared across
-tables takes a `_K` code, such as `gen_K056`.
-
-The warning is about `year`. It is an environment column, but it is
-numeric, so its real values are kept. To replace its values with codes, read the tables, convert `year` to a
-factor, and mask the list:
+tables and are masked to the same codes in each, so the `agronomy` and
+`quality` tables still join. A key shared across tables takes a `_K` code,
+such as `gen_K056`.
 
 ```{r set-year}
-tabs <- read_set(set_dir)
-tabs$agronomy[, year := factor(year)]
-ms <- masque(tabs, seed = 1L, ask = FALSE, quiet = TRUE)
 knitr::kable(
   head(synthetic(ms)$agronomy[, c("env", "loc", "year", "gen")], 3L),
   caption = "The first rows of the clone, with `year` now coded."
@@ -493,10 +519,11 @@ confidence becomes a `design` column in the plan:
   where they were. The recipe turns the codes back into the real labels.
 * Local mode keeps environment values byte-identical.
 
-A numeric environment such as `year` stays at `keep`, as shown above. The
+A numeric environment such as `year` stays at `keep` unless it is converted
+to a factor, as above. The
 toy's `env` column is categorical:
 
-```{r met-roles}
+```{r met-roles, warning = FALSE}
 met_roles <- propose_roles(met)
 knitr::kable(
   met_roles[met_roles$col == "env", c("col", "role", "action")],
@@ -522,7 +549,8 @@ n_medium <- sum(grades == "medium")
 On this trial the audit of the default clone, counting its per-column and whole-table checks together, gave `r n_high` HIGH and `r n_medium` medium
 findings. A HIGH finding would stop the package writing the synthetic to
 disk. The plot layout comes back unchanged, the replicate and block labels
-come back as codes, the genotypes come back as `trt_001` to `trt_024`, and
+come back as codes, the genotypes, once confirmed as the treatment, come back
+as `trt_001` to `trt_024`, and
 each yield lies between the 1st and 99th percentiles of the real yields. A
 plan that asks for something the package will not do is refused before it
 runs. Related tables are masked together and still join.

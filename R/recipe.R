@@ -144,7 +144,7 @@ masque_obj <- S7::new_class(
 #' @return For a `masque`, a data.table (the synthetic table); for a
 #'   `masque_set`, a named list of synthetic tables.
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' m <- mask(iris, r, seed = 1)
 #' head(synthetic(m))
@@ -177,7 +177,7 @@ synthetic <- function(m) {
 #'   [mask_set()].
 #' @return A `masque_recipe`, or for a set a `masque_recipe_set` bundle.
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' m <- mask(iris, r, seed = 1)
 #' recipe(m)

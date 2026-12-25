@@ -64,7 +64,10 @@ exotic S4, ...). Keep or drop only.}
 \code{action} sets the masking depth per column:
 
 \describe{
-\item{\code{keep}}{Byte-identical pass-through, in every mode.}
+\item{\code{keep}}{The column passes through with its values, class, factor
+levels, time zone and units. Other attributes, such as variable labels,
+are left out. \code{\link[=mask]{mask()}} with \code{clean = "auto"} trims blanks around labels
+first.}
 \item{\code{noise}}{Outcome, covariate and date columns: replace the values
 with independent draws that use only a coarse summary of the column;
 categorical levels become codes. The default in null mode.}
@@ -92,28 +95,34 @@ default \code{"null"} mode every outcome, covariate and date column takes
 design columns take \code{keep}, and id, text and unsupported columns take
 \code{drop}.
 \enumerate{
-\item PII-pattern column names (\code{contact}, \code{email}, \code{phone}, \code{gps},
-\code{latitude} / \code{longitude}, \code{postcode}, \code{ssn}, \code{password}, \code{owner},
-\code{farmer}, \code{operator}, etc., case-insensitive substring) ->
+\item PII-pattern column names (\code{contact}, \code{email}, \code{phone}, \code{postcode},
+\code{ssn}, \code{password}, \code{owner}, \code{farmer}, \code{operator}, etc.) and names that
+hold a coordinate word (\code{gps}, \code{lat}, \code{latitude}, \code{lon}, \code{long},
+\code{longitude}, \code{easting}, \code{utm}, as in \code{site_lat}, \code{lat_dd} or \code{Lat1}) ->
 \code{pii_suspected = TRUE} and action \code{drop} in \strong{every} mode.
-Re-role deliberately if the column must survive.
-\item Date / POSIXct / POSIXlt / difftime columns -> role \code{date},
-action \code{scramble} (row permutation).
-\item ID-pattern names (\verb{\\\\bid\\\\b}, \verb{_id$}, \verb{^id_}) -> role \code{id}; kept
-in local mode, dropped in collaborate mode.
+Re-role deliberately if the column must survive. \code{x}, \code{y}, \code{coord_x},
+\code{east} and \code{north} are not matched, because field layouts use them for
+plot positions.
+\item Date / POSIXct / difftime columns -> role \code{date}, action \code{scramble}
+(row permutation). Convert POSIXlt with \code{\link[=as.POSIXct]{as.POSIXct()}} first.
+\item ID-pattern names (the word \code{id}, as in \code{plot_id}, \code{id_plot} or
+\code{PatientID}) -> role \code{id}; kept in local mode, dropped in null and
+collaborate mode.
 \item Design-pattern names (\code{rep}, \code{block}, \code{row}, \verb{col(umn)?},
 \code{range}, \verb{plot(no)?}, \code{site}, \code{site_name}, \code{trial_site},
 \verb{env(ironment)?}, \code{trial}, \code{year}, \code{season}, \code{colrep}, \code{tos}; the
 two-word names also spaced or dotted, as in \verb{Site Name} and
 \code{Site.Name}) -> role \code{design}, action \code{keep}.
 \item Treatment-pattern names (\code{treatment}, \code{variety}, \code{cultivar},
-\code{genotype}, \verb{^trt}, \verb{^dose}) -> role \code{treatment}; kept in local
-mode, aliased in collaborate mode.
+\code{genotype}, \verb{^trt}, and \code{dose} as the whole name) -> role
+\code{treatment}; kept in local mode, aliased in collaborate mode.
 \item Numeric columns with an outcome-pattern name (\code{yield}, \code{yield_t_ha},
 \code{Yield..t.ha.}, \code{grain_yield}, \code{response}, \code{outcome}) -> role
 \code{outcome}, action \code{scramble}.
-\item Character columns with > 50\% unique values on non-NA -> role
-\code{text}; kept in local mode, dropped in collaborate mode.
+\item Character columns whose distinct values number more than half the
+rows -> role \code{text}; kept in local mode, dropped in collaborate mode.
+Missing cells count as rows, so a comment column that is more than half
+empty is not recognised: give it the role \code{text} yourself.
 \item Unsupported classes -> role \code{other}, action \code{keep}, with a note.
 \item Everything else -> role \code{covariate}, action \code{scramble}. Re-role
 other response variables as \code{outcome}.
@@ -122,12 +131,19 @@ other response variables as \code{outcome}.
 No outcome is required: with no column roled \code{outcome}, the copula
 simply re-simulates all scrambled numeric columns jointly.
 
-Since masque 0.3.0, \code{\link[=propose_roles]{propose_roles()}} also calls \code{\link[=detect_design]{detect_design()}} by
-default (\code{detect = TRUE}) and applies the detected design's
-\code{recommended_roles} on top of the name-based heuristic, re-resolving
-the default action for any promoted column. The design summary is
-stashed as \code{attr(roles, "design")}. Pass \code{detect = FALSE} for the
-name-only heuristic.
+\code{\link[=propose_roles]{propose_roles()}} also calls \code{\link[=detect_design]{detect_design()}} by default
+(\code{detect = TRUE}), which suggests roles from the structure of the table.
+The design summary is kept as \code{attr(roles, "design")}. Pass
+\code{detect = FALSE} for the name-only heuristic.
+
+In local mode the suggestions are applied. In null and collaborate mode a
+column whose name is not a design or treatment name keeps its proposed role
+when the suggestion is a treatment or a design column that would be kept,
+because either would leave the column's values, or their pattern over the
+rows, in the clone. The column's note names the suggestion, and a
+\code{masque_detected_role_not_applied} warning gives the \code{\link[=set_role]{set_role()}} call that
+applies it. A genotype column called \code{gen} is a common case: confirm it with
+\code{set_role(roles, "gen", role = "treatment")}, or its values are redrawn.
 
 For a column without a treatment-pattern name, a treatment hint from the
 design rules is applied only when the column is crossed with a design

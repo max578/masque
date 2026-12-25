@@ -216,9 +216,8 @@ legacy_base_oracle <- function() {
   )
 }
 
-# Three trials of 12 varieties in two replicates on a 6 x 4 field, with the
-# columns a grower's workbook carries besides: a contact, a position, a date, a
-# second grouping of the varieties and an outcome with gaps.
+# Three trials of 12 varieties in two replicates on a 6 x 4 field, with a
+# contact, a position, a date, a variety group and an outcome with gaps.
 met_workbook_fixture <- function() {
   withr::with_seed(21L, {
     out <- expand.grid(

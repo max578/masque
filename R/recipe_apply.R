@@ -42,7 +42,7 @@
 #' @return A data.table in the synthetic namespace, ready for the pipeline.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' r$role[r$col == "Species"] <- "covariate"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)
@@ -149,7 +149,7 @@ apply_recipe <- function(original, rec, check_integrity = TRUE) {
 #' @return An object of the same type as `x`, in the original namespace.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Species"] <- "treatment"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)
 #' synth <- synthetic(m)

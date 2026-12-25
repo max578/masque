@@ -39,7 +39,7 @@ organisation's access controls and key-management practice, not
 alongside the synthetic output.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 m <- mask(iris, r, mode = "collaborate", seed = 1)
 tmp <- tempfile(fileext = ".rds")

@@ -34,7 +34,7 @@ row independently (the pre-0.10.0 behaviour). See the section above.}
 
 \item{min_km, max_km}{Inner and outer radii of the donut, in kilometres
 (used when \code{method = "donut"}). Every site moves at least \code{min_km} and at
-most \code{max_km}.}
+most \code{max_km}, to within 0.1 per cent.}
 
 \item{sd_km}{Per-axis standard deviation in kilometres (used when
 \code{method = "gaussian"}).}
@@ -64,7 +64,7 @@ than one jittered release of the same sites.}
 structure. Takes precedence over \code{by}. Not for direct use.}
 }
 \value{
-\code{df}, with \code{lat_col} and \code{lon_col} overwritten by the jittered
+\code{df}, in the class it was given, with \code{lat_col} and \code{lon_col} overwritten by the jittered
 coordinates (rounded to five decimal places, about one metre).
 }
 \description{
@@ -98,8 +98,10 @@ source table has one true coordinate per place. \code{by} chooses how a site is
 identified:
 \itemize{
 \item \code{by = NULL} (default) treats rows that share an input coordinate pair, to
-nine decimal places, as one site. This needs no user action and cannot alter genuinely
-point-level data, where every input pair is already distinct.
+nine decimal places, as one site. This needs no user action. Points
+recorded separately within one field each count as a site, so each moves on
+its own and their mean stays close to the middle of the field. Name the
+field in \code{by} to move them together.
 \item \code{by = c("trial")} (one or more column names) treats rows sharing those
 values as one site, for the case where a site's recorded coordinates differ
 slightly between rows. Where such a group holds more than one distinct

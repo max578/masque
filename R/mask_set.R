@@ -20,6 +20,9 @@
 #' is set, the same for the same seed. Set a linked column's action to
 #' `keep` in its roles table to pass it through unmasked instead.
 #'
+#' A table whose values in the column overlap no other table's is left out of
+#' the link and masked on its own, with a `masque_table_not_linked` warning.
+#'
 #' @param input A folder path, an `.xlsx` / `.xls` path, or a named list
 #'   of data frames - anything [read_set()] accepts. A list element may also
 #'   be a [conform_table()] result: its cleaning record and conform
@@ -33,7 +36,9 @@
 #'   linking entirely (each table masked independently). When `NULL`
 #'   (default), links are detected automatically. A character vector
 #'   replaces the automatic links, so a key must be named too, and a noise
-#'   column named there is aliased from its real values instead of drawn.
+#'   column named there is aliased from its real values instead of drawn. A
+#'   named column that no two tables can be linked on, because the types differ
+#'   or no value is shared, stops the call with `masque_bad_links_refusal`.
 #' @param mode One of `"null"`, `"local"` or `"collaborate"`. When omitted
 #'   and `roles` are supplied, inherit their common mode. Tables prepared for
 #'   different modes must be reconciled explicitly. Otherwise default to
@@ -61,7 +66,8 @@
 #' @param noise The draw behind the `noise` action, `"summary"` (default) or
 #'   `"standard"`; passed to each [mask()] call.
 #' @param quiet Logical; suppress the link / hygiene report, including the
-#'   hint that a table looks like documentation.
+#'   hint that a table looks like documentation. Warnings, including the one
+#'   for a table left out of a link, are still raised.
 #' @param sheets For an Excel workbook, the sheets to read (default: all);
 #'   passed to [read_set()].
 #' @param info Optional character vector of table names (sheet names, or
@@ -90,7 +96,7 @@
 #'     rainfall = c(420, 560, 390, 610, 480)
 #'   )
 #' )
-#' roles <- lapply(tables, propose_roles, mode = "collaborate")
+#' roles <- lapply(tables, propose_roles, mode = "collaborate", detect = FALSE)
 #' roles <- lapply(roles, set_role, "site", action = "alias")
 #' m <- mask_set(tables, roles = roles, seed = 1, quiet = TRUE)
 #' synthetic(m)$plots$site

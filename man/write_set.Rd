@@ -15,11 +15,12 @@ treated as a folder, created if necessary, and receives one
 \verb{<table>.csv} per table.}
 
 \item{overwrite}{Logical. When \code{FALSE} (default), writing over an
-existing file or a non-empty folder errors.}
+existing workbook, or into a folder that holds CSV files, errors.}
 
 \item{allow_high}{Logical (default \code{FALSE}). Override the HIGH-leakage
 write refusal after your own review; the override is raised as a
-\code{masque_high_override} warning.}
+\code{masque_high_override} warning. It is not recorded on the recipe, so
+keep your own note of it.}
 }
 \value{
 \code{path}, invisibly.

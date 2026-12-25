@@ -28,8 +28,10 @@
 #' identified:
 #'
 #' - `by = NULL` (default) treats rows that share an input coordinate pair, to
-#'   nine decimal places, as one site. This needs no user action and cannot alter genuinely
-#'   point-level data, where every input pair is already distinct.
+#'   nine decimal places, as one site. This needs no user action. Points
+#'   recorded separately within one field each count as a site, so each moves on
+#'   its own and their mean stays close to the middle of the field. Name the
+#'   field in `by` to move them together.
 #' - `by = c("trial")` (one or more column names) treats rows sharing those
 #'   values as one site, for the case where a site's recorded coordinates differ
 #'   slightly between rows. Where such a group holds more than one distinct
@@ -115,7 +117,7 @@
 #' @param method `"donut"` (default) or `"gaussian"`.
 #' @param min_km,max_km Inner and outer radii of the donut, in kilometres
 #'   (used when `method = "donut"`). Every site moves at least `min_km` and at
-#'   most `max_km`.
+#'   most `max_km`, to within 0.1 per cent.
 #' @param sd_km Per-axis standard deviation in kilometres (used when
 #'   `method = "gaussian"`).
 #' @param on_land Controls the land constraint. `TRUE` (default) rejects any
@@ -139,7 +141,7 @@
 #'   `nrow(df)`, used by [mask()] to group by the *original* table's site
 #'   structure. Takes precedence over `by`. Not for direct use.
 #'
-#' @return `df`, with `lat_col` and `lon_col` overwritten by the jittered
+#' @return `df`, in the class it was given, with `lat_col` and `lon_col` overwritten by the jittered
 #'   coordinates (rounded to five decimal places, about one metre).
 #'
 #' @references

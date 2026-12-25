@@ -34,13 +34,20 @@ multi-sheet workbook.
 The [changelog](https://max578.github.io/masque/news/index.html) lists
 what changed in each release.
 
-Every table masque returns is a `data.table`.
+masque returns its tables as `data.table`s. `jitter_coordinates()` and
+`synthesise_geospatial()` return the class of table they are given.
 
 ---
 
 ## Installation
 
-Pre-built binaries from r-universe:
+From CRAN:
+
+```r
+install.packages("masque")
+```
+
+The development version, as pre-built binaries from r-universe:
 
 ```r
 install.packages(
@@ -67,11 +74,14 @@ library(masque)
 f  <- system.file("extdata", "john_alpha.csv", package = "masque")
 df <- read.csv(f, stringsAsFactors = TRUE)
 
-# One guided call: read -> propose roles -> (review) -> mask -> audit.
-# In an interactive session it pauses to let you review the plan;
-# ask = FALSE skips the pause. The default copy keeps the design and the
-# missing values; every other value is drawn independently.
-m <- masque(df, seed = 1L)
+# Propose a role and an action for each column. The warning asks you to
+# confirm that `gen`, the genotype, is the treatment.
+roles <- propose_roles(df)
+roles <- set_role(roles, "gen", role = "treatment")
+
+# Mask and audit. The default copy keeps the design and the missing values;
+# every other value is drawn independently.
+m <- masque(df, roles = roles)
 
 synth <- synthetic(m)   # hand this to the analyst
 rec   <- recipe(m)      # keep this private
@@ -156,8 +166,9 @@ before using it.
 - In the null and collaborate modes, columns that look like identifiers or
   free text are dropped. They are found by name (such as `id`, `email` or
   `farmer`) or by mostly distinct character values, so a numeric identifier
-  with an ordinary name can pass: review the proposed roles. A column that
-  would be resampled from a table of fewer than five rows is refused.
+  with an ordinary name, or a comment column that is mostly empty, can pass:
+  review the proposed roles. A column that would be resampled from fewer than
+  five rows is refused.
 - The leakage audit compares the copy with the original, column by column
   and for the table as a whole. A HIGH finding raises a warning and blocks
   masque's own writers until it is resolved or overridden.
@@ -172,12 +183,12 @@ before using it.
   tests this on eight field designs.
 - Records every translation (column names, factor levels) in a private
   `recipe`. The recipe holds the real labels, the original column names and
-  the seed, so together with the synthetic it undoes every alias. Keep it
+  the seed or key, so together with the synthetic it undoes every alias. Keep it
   with the original data and never send it with the synthetic.
 - Audits its own output (`audit_mask()`), raises HIGH findings as classed
   warnings the guided flow never silences, and refuses package-managed writes
-  while a HIGH finding stands (an explicit `allow_high = TRUE` override is
-  available, warned and recorded in the recipe).
+  while a HIGH finding stands. An explicit `allow_high = TRUE` overrides the
+  refusal with a warning, and `masque(out = )` also records it in the recipe.
 
 **What `masque` does not do**
 
@@ -231,6 +242,9 @@ Articles, in reading order:
    what a clone protects, the three modes, and the depth controls.
 4. [What a conditional clone keeps of the design](https://max578.github.io/masque/articles/design_preservation.html):
    eight classic field designs tested against one pass rule.
+5. [Known-truth controls](https://max578.github.io/masque/articles/controls.html):
+   datasets in which the answer is known, to check a pipeline before it meets
+   the real data.
 
 The [function reference](https://max578.github.io/masque/reference/index.html)
 documents every exported function. Also on the site:
@@ -256,7 +270,7 @@ before opening a pull request.
 citation("masque")
 ```
 
-The package also ships a `CITATION.cff` file.
+The GitHub repository also has a `CITATION.cff` file.
 
 ---
 

@@ -147,7 +147,7 @@ with \code{\link[=save_recipe]{save_recipe()}}.
 
 \examples{
 # Scripted single-table use (no prompt because roles are supplied):
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Sepal.Length", role = "outcome")
 m <- masque(iris, roles = r, seed = 1, ask = FALSE, quiet = TRUE)
 head(synthetic(m))

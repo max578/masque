@@ -19,10 +19,11 @@
 #'   treated as a folder, created if necessary, and receives one
 #'   `<table>.csv` per table.
 #' @param overwrite Logical. When `FALSE` (default), writing over an
-#'   existing file or a non-empty folder errors.
+#'   existing workbook, or into a folder that holds CSV files, errors.
 #' @param allow_high Logical (default `FALSE`). Override the HIGH-leakage
 #'   write refusal after your own review; the override is raised as a
-#'   `masque_high_override` warning.
+#'   `masque_high_override` warning. It is not recorded on the recipe, so
+#'   keep your own note of it.
 #'
 #' @return `path`, invisibly.
 #'
