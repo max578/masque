@@ -777,7 +777,9 @@ aliasing for a numeric environment column. A linked key gets aliases of the form
 such as `gen_K001`, from one map shared by every table. Tables are linked
 where their values overlap. A table is left out of the link when it
 shares no value with the others, holds the key in another type, or draws it as
-noise. `mask_set()` then warns, because its codes will not join.
+noise. `mask_set()` then warns, because its codes will not join. A numeric
+outcome or covariate that is simulated is not linked, so name a numeric key in
+`links` if the tables are to join on it.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one

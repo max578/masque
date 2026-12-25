@@ -34,6 +34,10 @@ clone made with 0.18.0 or earlier, make a new one.
   when its name suggests personal data. It used to code the column and keep
   it. Name the column in `links` to keep it as a coded key. A key that is
   dropped only by the default for identifiers and text is still linked.
+* `mask_set()` no longer links a numeric outcome or covariate that it
+  simulates. In collaborate and local mode, two tables with a yield in common
+  had their yields turned into text codes. A numeric key that is proposed as a
+  covariate is no longer linked either: name it in `links` to join on it.
 * A `links` name that cannot be linked, and an unknown key in a `coords`
   entry, now stop the call.
 * Clones with two or more scrambled numeric columns change under the same

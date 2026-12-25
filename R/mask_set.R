@@ -20,6 +20,10 @@
 #' is set, the same for the same seed. Set a linked column's action to
 #' `keep` in its roles table to pass it through unmasked instead.
 #'
+#' A numeric outcome or covariate that is simulated is not a link, even when
+#' two tables hold the same values, as rounded yields do. Name a numeric key in
+#' `links`, or give it the action `alias` or `keep`, to join on it.
+#'
 #' A table whose values in the column overlap no other table's is left out of
 #' the link and masked on its own, with a `masque_table_not_linked` warning.
 #'
@@ -49,8 +53,9 @@
 #'   and `roles` are supplied, inherit their common mode. Tables prepared for
 #'   different modes must be reconciled explicitly. Otherwise default to
 #'   `"null"`. In null mode a column drawn as noise is not linked across
-#'   tables unless it is named in `links`. A warning says so when another
-#'   table holds the same values as labels or as a kept column.
+#'   tables unless it is named in `links`, and in every mode the same holds for
+#'   a simulated number. A warning says so when another table holds the same
+#'   values as labels or as a kept column.
 #' @param seed `NULL` (default), an integer, or the key of an earlier bundle; see
 #'   [mask()]. Each table draws from a stream of its own derived from it.
 #' @param clean Hygiene mode passed to [clean_table()] for every table
@@ -459,14 +464,17 @@ mask_set <- function(input,
       if (length(tabs) < 2L) next
     }
     family <- .link_families(tables, tabs, col)
-    # A null clone links no noise column unless asked: a shared alias map
-    # would carry the real values across the set.
-    is_noise <- identical(mode, "null") & !named &
-      .has_action(roles, tabs, col, "noise")
+    # No simulated column is linked unless asked: a shared alias map would keep
+    # the real pattern of its values, and turn a measurement into labels.
+    is_noise <- !named & .has_action(roles, tabs, col, "noise") &
+      (identical(mode, "null") | family %in% "numbers")
+    is_measured <- !named & .has_action(roles, tabs, col, "scramble") &
+      family %in% "numbers"
+    is_drawn <- is_noise | is_measured
     vals <- lapply(tabs, function(nm) {
       unique(stats::na.omit(as.character(tables[[nm]][[col]])))
     })
-    linked <- .overlaps_another(vals, family, !is_noise)
+    linked <- .overlaps_another(vals, family, !is_drawn, !is_drawn)
     if (!any(linked) && named) {
       .refuse_link(col, if (anyDuplicated(stats::na.omit(family))) {
         "no value of it is shared between tables of one type"
@@ -474,13 +482,14 @@ mask_set <- function(input,
         "its type differs between tables, or is neither labels nor numbers"
       })
     }
-    # A noise table is left out when a coded or kept table shares its values.
-    noise_out <- is_noise & .overlaps_another(vals, family, !is_noise, is_noise)
+    # Such a table is named when a coded or kept table shares its values.
+    drawn_out <- .overlaps_another(vals, family, !is_drawn, is_drawn)
     type_out <- !family %in% family[linked]
-    left <- any(linked) & !linked & !noise_out
+    left <- any(linked) & !linked & !drawn_out
     out <- list(
       values = tabs[left & !type_out], type = tabs[left & type_out],
-      noise = tabs[noise_out]
+      noise = tabs[drawn_out & is_noise],
+      measured = tabs[drawn_out & is_measured]
     )
     # One link per type, so that a kept number is not coded with the labels.
     for (f in unique(family[linked])) {
@@ -489,7 +498,7 @@ mask_set <- function(input,
       )))
       out <- list()
     }
-    if (length(out$noise)) {
+    if (length(out$noise) || length(out$measured)) {
       groups <- c(groups, list(list(
         name = col, tables = character(), unlinked = out
       )))
@@ -552,7 +561,8 @@ mask_set <- function(input,
           switch(why,
             values = "its values there match no other table.",
             type = "its type there differs from the linked tables.",
-            noise = "it is drawn as noise there."
+            noise = "it is drawn as noise there.",
+            measured = "it is simulated as a measurement there."
           )
         ),
         i = switch(why,
@@ -564,7 +574,8 @@ mask_set <- function(input,
             "It is masked on its own there. Give it one type in every table ",
             "if the tables are to join on it."
           ),
-          noise = paste0(
+          noise = ,
+          measured = paste0(
             "A join on it does not pair the rows that match in the source. ",
             "Name it in {.arg links} to give it the same codes in every table."
           )

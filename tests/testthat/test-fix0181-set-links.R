@@ -335,3 +335,88 @@ test_that("a noise table that shares nothing with a link is named too", {
     expect_identical(same_alias(m), 12L, label = why)
   }
 })
+
+# Three trials that share `site`. The yields of the first two share values, as
+# rounded yields do; the third lies apart.
+trial_set <- function() {
+  yields <- function(n, shift) round(4 + shift + sin(seq_len(n) * 1.7), 1)
+  list(
+    a = data.frame(site = rep(link_sites, 4L), yield = yields(48L, 0)),
+    b = data.frame(site = rep(link_sites, 3L), yield = yields(36L, 0.1)),
+    c = data.frame(site = rep(link_sites, 2L), yield = yields(24L, 500))
+  )
+}
+
+test_that("a measured column that shares values is not linked or coded", {
+  tabs <- trial_set()
+  expect_gt(length(intersect(tabs$a$yield, tabs$b$yield)), 0L)
+  for (mode in c("collaborate", "local", "null")) {
+    for (role in c("outcome", "covariate")) {
+      for (k in 2:3) {
+        r <- lapply(tabs[seq_len(k)], function(x) {
+          x <- propose_roles(x, mode = mode, detect = FALSE)
+          x <- set_role(x, "site", role = "design", action = "alias")
+          set_role(x, "yield", role = role)
+        })
+        where <- paste(mode, role, k)
+        expect_no_warning(
+          m <- mask_set(tabs[seq_len(k)], roles = r, seed = 1L, quiet = TRUE)
+        )
+        numeric <- vapply(synthetic(m), function(x) is.numeric(x$yield), NA)
+        expect_true(all(numeric), label = where)
+        links <- vapply(recipe(m)@links, `[[`, "", "name")
+        expect_identical(unname(links), "site", label = where)
+      }
+    }
+  }
+})
+
+test_that("a measured column is not coded under roles from another mode", {
+  tabs <- trial_set()
+  for (from in c("null", "collaborate")) {
+    to <- setdiff(c("null", "collaborate"), from)
+    r <- lapply(tabs, propose_roles, mode = from, detect = FALSE)
+    m <- mask_set(tabs, roles = r, mode = to, seed = 1L, quiet = TRUE)
+    numeric <- vapply(synthetic(m), function(x) is.numeric(x$yield), NA)
+    expect_true(all(numeric), label = paste(from, "to", to))
+  }
+})
+
+test_that("a numeric key is linked when it is coded, or named in `links`", {
+  tabs <- list(
+    a = data.frame(paddock = rep(101:112, 3L), y = round(sin(1:36), 3)),
+    b = data.frame(paddock = 101:112, area = 50 + 3 * seq_len(12L))
+  )
+  r <- lapply(tabs, propose_roles, mode = "collaborate", detect = FALSE)
+  drawn <- lapply(r, set_role, "paddock", role = "covariate")
+  m <- mask_set(tabs, roles = drawn, seed = 1L, quiet = TRUE)
+  expect_length(recipe(m)@links, 0L)
+  coded <- lapply(r, set_role, "paddock", role = "treatment", action = "alias")
+  runs <- list(
+    coded = mask_set(tabs, roles = coded, seed = 1L, quiet = TRUE),
+    named = mask_set(tabs, roles = drawn, links = "paddock", seed = 1L,
+                     quiet = TRUE)
+  )
+  for (what in names(runs)) {
+    s <- synthetic(runs[[what]])
+    expect_length(recipe(runs[[what]])@links, 1L)
+    expect_identical(as.character(s$a$paddock),
+                     rep(as.character(s$b$paddock), 3L), label = what)
+  }
+})
+
+test_that("a number coded in one table and simulated in another is named", {
+  tabs <- list(
+    a = data.frame(rate = rep(101:112, 3L), y = round(sin(1:36), 3)),
+    b = data.frame(rate = 101:112, area = 50 + 3 * seq_len(12L))
+  )
+  r <- lapply(tabs, propose_roles, mode = "collaborate", detect = FALSE)
+  r$a <- set_role(r$a, "rate", role = "treatment", action = "alias")
+  r$b <- set_role(r$b, "rate", role = "covariate")
+  expect_warning(
+    m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+    "\"b\".*simulated", class = "masque_table_not_linked"
+  )
+  expect_length(recipe(m)@links, 0L)
+  expect_type(synthetic(m)$b$rate, "integer")
+})
