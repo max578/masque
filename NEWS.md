@@ -44,7 +44,9 @@ clone made with 0.18.0 or earlier, make a new one.
 * Blank labels are coded like any other label and map back. They became
   missing before.
 * Tables of a set stay linked when one of them shares no value with the
-  others. That table is left out, with a `masque_table_not_linked` warning.
+  others, holds the column in another type, or draws it as noise. That table
+  is left out, with a `masque_table_not_linked` warning. The same warning now
+  tells you when a key is coded in one table and drawn as noise in another.
 * A column dropped because its name suggests personal data now stays dropped
   when the roles table is used in another mode. To keep such a column, use
   `set_role()`. Editing `roles$role` is not enough.

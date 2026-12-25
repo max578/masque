@@ -25,11 +25,13 @@ pair_and_outsider <- function() {
   )))
 }
 
-# Roles with `site` stated as an aliased design column in every table.
+# Roles with `site` stated as a design column in every table: labels are
+# aliased, and a number or a date can only be kept.
 link_roles <- function(tabs) {
   lapply(tabs, function(x) {
     r <- propose_roles(x, detect = FALSE)
-    set_role(r, "site", role = "design", action = "alias")
+    labels <- is.character(x$site) || is.factor(x$site)
+    set_role(r, "site", role = "design", action = if (labels) "alias" else "keep")
   })
 }
 
@@ -159,4 +161,110 @@ test_that("same-named columns that share nothing are left alone unasked", {
     m <- mask_set(tabs, roles = link_roles(tabs), seed = 1L, quiet = TRUE)
   )
   expect_length(recipe(m)@links, 0L)
+})
+
+# The pair and a third table whose `site` column holds `values`.
+pair_and_third <- function(values) {
+  c(linked_pair(), list(other = data.frame(
+    site = values, z = round(cos(seq_len(12L) * 1.3), 3)
+  )))
+}
+
+test_that("a third table of another type leaves the first two linked", {
+  others <- list(
+    integer = 101:112, double = 101:112 + 0.5,
+    date = as.Date("2024-05-01") + 0:11, text_numbers_as_integer = 1:12
+  )
+  for (what in names(others)) {
+    tabs <- pair_and_third(others[[what]])
+    expect_warning(
+      m <- mask_set(tabs, roles = link_roles(tabs), seed = 1L, quiet = TRUE),
+      "other.*type", class = "masque_table_not_linked"
+    )
+    expect_setequal(recipe(m)@links[[1L]]$tables, c("plots", "sites"))
+    expect_identical(same_alias(m), 12L, label = what)
+    named <- quiet_set(tabs, links = "site")
+    expect_identical(same_alias(named), 12L, label = what)
+  }
+})
+
+test_that("a table that shares a value only across types is left out", {
+  tabs <- linked_pair()
+  tabs$plots$site <- rep(as.character(1:12), 3L)
+  tabs$sites$site <- as.character(1:12)
+  tabs$other <- data.frame(site = 1:12, z = round(cos(seq_len(12L)), 3))
+  expect_warning(
+    m <- mask_set(tabs, roles = link_roles(tabs), seed = 1L, quiet = TRUE),
+    "other.*type", class = "masque_table_not_linked"
+  )
+  expect_setequal(recipe(m)@links[[1L]]$tables, c("plots", "sites"))
+})
+
+# The pair, and two tables that share a numeric `site` treatment.
+two_typed_pairs <- function(action) {
+  tabs <- linked_pair()
+  tabs$codes <- data.frame(site = 101:112, z = round(cos(seq_len(12L)), 3))
+  tabs$soils <- data.frame(site = 112:101, w = round(sin(seq_len(12L)), 3))
+  r <- link_roles(tabs)
+  for (nm in c("codes", "soils")) {
+    r[[nm]] <- set_role(r[[nm]], "site", role = "treatment", action = action)
+  }
+  list(tabs = tabs, roles = r)
+}
+
+test_that("two linked pairs of different type keep codes of their own", {
+  x <- two_typed_pairs("alias")
+  expect_no_warning(m <- mask_set(x$tabs, roles = x$roles, seed = 1L, quiet = TRUE))
+  expect_identical(
+    lapply(recipe(m)@links, `[[`, "tables"),
+    list(c("plots", "sites"), c("codes", "soils"))
+  )
+  expect_identical(same_alias(m), 12L)
+  maps <- lapply(recipe(m)@recipes, function(r) r@level_maps$site)
+  id <- as.character(101:112)
+  expect_identical(maps$codes[id], maps$soils[id])
+  expect_length(intersect(maps$codes[id], maps$plots[link_sites]), 0L)
+  back <- unmask(synthetic(m), recipe(m))
+  expect_equal(as.integer(as.character(back$codes$site)), 101:112)
+})
+
+test_that("a kept numeric pair is not coded with the labels", {
+  x <- two_typed_pairs("keep")
+  m <- suppressWarnings(
+    mask_set(x$tabs, roles = x$roles, seed = 1L, quiet = TRUE),
+    classes = "masque_high_leakage"
+  )
+  expect_length(recipe(m)@links, 1L)
+  expect_identical(synthetic(m)$codes$site, 101:112)
+})
+
+test_that("a noise column in a third table leaves the first two linked", {
+  tabs <- pair_and_third(link_sites)
+  r <- link_roles(tabs)
+  r$other <- set_role(r$other, "site", role = "covariate", action = "noise")
+  expect_warning(
+    m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+    "other.*noise", class = "masque_table_not_linked"
+  )
+  expect_setequal(recipe(m)@links[[1L]]$tables, c("plots", "sites"))
+  expect_identical(same_alias(m), 12L)
+  # Naming the column links the noise table too.
+  expect_no_warning(
+    n <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE, links = "site")
+  )
+  expect_setequal(recipe(n)@links[[1L]]$tables, names(tabs))
+})
+
+test_that("a key drawn as noise beside a coded one is named in a warning", {
+  tabs <- linked_pair()
+  r <- link_roles(tabs)
+  r$sites <- set_role(r$sites, "site", role = "covariate", action = "noise")
+  expect_warning(
+    m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+    "sites.*noise", class = "masque_table_not_linked"
+  )
+  expect_length(recipe(m)@links, 0L)
+  # Noise in every table is an ordinary measured column: nothing to say.
+  r$plots <- set_role(r$plots, "site", role = "covariate", action = "noise")
+  expect_no_warning(mask_set(tabs, roles = r, seed = 1L, quiet = TRUE))
 })

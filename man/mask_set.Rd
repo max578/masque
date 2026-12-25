@@ -41,13 +41,16 @@ linking entirely (each table masked independently). When \code{NULL}
 replaces the automatic links, so a key must be named too, and a noise
 column named there is aliased from its real values instead of drawn. A
 named column that no two tables can be linked on, because the types differ
-or no value is shared, stops the call with \code{masque_bad_links_refusal}.}
+or no value is shared, stops the call with \code{masque_bad_links_refusal}. A
+table left out of a link that the others have is named in a
+\code{masque_table_not_linked} warning.}
 
 \item{mode}{One of \code{"null"}, \code{"local"} or \code{"collaborate"}. When omitted
 and \code{roles} are supplied, inherit their common mode. Tables prepared for
 different modes must be reconciled explicitly. Otherwise default to
 \code{"null"}. In null mode a column drawn as noise is not linked across
-tables unless it is named in \code{links}.}
+tables unless it is named in \code{links}. A warning says so when another
+table holds the same values as labels or as a kept column.}
 
 \item{seed}{\code{NULL} (default), an integer, or the key of an earlier bundle; see
 \code{\link[=mask]{mask()}}. Each table draws from a stream of its own derived from it.}

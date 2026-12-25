@@ -38,12 +38,15 @@
 #'   replaces the automatic links, so a key must be named too, and a noise
 #'   column named there is aliased from its real values instead of drawn. A
 #'   named column that no two tables can be linked on, because the types differ
-#'   or no value is shared, stops the call with `masque_bad_links_refusal`.
+#'   or no value is shared, stops the call with `masque_bad_links_refusal`. A
+#'   table left out of a link that the others have is named in a
+#'   `masque_table_not_linked` warning.
 #' @param mode One of `"null"`, `"local"` or `"collaborate"`. When omitted
 #'   and `roles` are supplied, inherit their common mode. Tables prepared for
 #'   different modes must be reconciled explicitly. Otherwise default to
 #'   `"null"`. In null mode a column drawn as noise is not linked across
-#'   tables unless it is named in `links`.
+#'   tables unless it is named in `links`. A warning says so when another
+#'   table holds the same values as labels or as a kept column.
 #' @param seed `NULL` (default), an integer, or the key of an earlier bundle; see
 #'   [mask()]. Each table draws from a stream of its own derived from it.
 #' @param clean Hygiene mode passed to [clean_table()] for every table
@@ -219,12 +222,12 @@ mask_set <- function(input,
   # Link detection -> shared alias maps. `.build_shared_maps()` fills each
   # group's `$map` and indexes the maps by table for the mask() calls.
   link_groups <- .resolve_links(tables, roles, links, mode)
+  .warn_tables_not_linked(link_groups)
   seed <- .resolve_seed(seed)
   built <- with_rng_state(
     .link_seed(seed), .build_shared_maps(tables, roles, link_groups, mode)
   )
   link_groups <- built$groups
-  .warn_tables_not_linked(link_groups)
   shared_by_table <- built$shared_by_table
 
   if (!quiet) .report_links(link_groups)
@@ -447,38 +450,62 @@ mask_set <- function(input,
   groups <- list()
   for (col in multi) {
     tabs <- name_tables[[col]]
-    kinds <- vapply(tabs, function(nm) col_kind(tables[[nm]][[col]]),
-      character(1L)
-    )
-    if (!.kinds_compatible(kinds)) {
-      if (named) .refuse_link(col, "its type differs between tables")
-      next
-    }
+    family <- .link_families(tables, tabs, col)
     # A null clone links no noise column unless asked: a shared alias map
     # would carry the real values across the set.
-    if (identical(mode, "null") && !named &&
-      .any_noise_action(roles, tabs, col)) {
-      next
-    }
+    is_noise <- identical(mode, "null") & !named &
+      .has_action(roles, tabs, col, "noise")
     vals <- lapply(tabs, function(nm) {
       unique(stats::na.omit(as.character(tables[[nm]][[col]])))
     })
-    linked <- .overlaps_another(vals)
-    if (!any(linked)) {
-      if (named) .refuse_link(col, "no value of it is shared between tables")
-      next
+    linked <- .overlaps_another(vals, family, !is_noise)
+    if (!any(linked) && named) {
+      .refuse_link(col, if (anyDuplicated(stats::na.omit(family))) {
+        "no value of it is shared between tables of one type"
+      } else {
+        "its type differs between tables, or is neither labels nor numbers"
+      })
     }
-    groups[[col]] <- list(
-      name = col, tables = tabs[linked], unlinked = tabs[!linked]
+    # A noise table is left out when a coded or kept table shares its values.
+    noise_out <- is_noise & .overlaps_another(vals, family, !is_noise, is_noise)
+    type_out <- !linked & !is_noise & !family %in% family[linked]
+    left <- if (any(linked)) !linked & !is_noise else FALSE
+    out <- list(
+      values = tabs[left & !type_out], type = tabs[left & type_out],
+      noise = tabs[noise_out]
     )
+    # One link per type, so that a kept number is not coded with the labels.
+    for (f in unique(family[linked])) {
+      groups <- c(groups, list(list(
+        name = col, tables = tabs[linked & family %in% f], unlinked = out
+      )))
+      out <- list()
+    }
+    if (length(out$noise)) {
+      groups <- c(groups, list(list(
+        name = col, tables = character(), unlinked = out
+      )))
+    }
   }
   groups
 }
 
-# TRUE for each set of values that shares a value with another of the sets.
-.overlaps_another <- function(vals) {
+# "labels" or "numbers" for each table's column; NA for a type never linked.
+.link_families <- function(tables, tabs, col) {
+  kinds <- vapply(tabs, function(nm) col_kind(tables[[nm]][[col]]), character(1L))
+  ifelse(
+    kinds %in% .categorical_kinds(), "labels",
+    ifelse(kinds %in% .numeric_kinds(), "numbers", NA_character_)
+  )
+}
+
+# TRUE for each set of values in `among` that shares a value with another set of
+# its family in `with`.
+.overlaps_another <- function(vals, family, with, among = with) {
   vapply(seq_along(vals), function(i) {
-    any(vals[[i]] %in% unlist(vals[-i]))
+    others <- with & family %in% family[i]
+    others[i] <- FALSE
+    among[i] && !is.na(family[i]) && any(vals[[i]] %in% unlist(vals[others]))
   }, logical(1L))
 }
 
@@ -490,36 +517,46 @@ mask_set <- function(input,
   ), class = c("masque_bad_links_refusal", "orchestra_refusal"))
 }
 
-# Warn, whatever `quiet` says, about each table a link leaves out.
+# Warn, whatever `quiet` says, about each table a link leaves out, and why.
 .warn_tables_not_linked <- function(link_groups) {
   for (g in link_groups) {
-    if (!length(g$unlinked)) next
-    cli::cli_warn(c(
-      paste0(
-        "Column {.val {g$name}} is linked across {.val {g$tables}} but not ",
-        "in {.val {g$unlinked}}, whose values match no other table."
-      ),
-      i = paste0(
-        "It is masked on its own there, so a join on it finds no row in ",
-        "the other tables, as in the source."
-      )
-    ), class = "masque_table_not_linked")
+    for (why in names(g$unlinked)) {
+      left <- g$unlinked[[why]]
+      if (!length(left)) next
+      cli::cli_warn(c(
+        paste0(
+          "Column {.val {g$name}} is not linked in {.val {left}}: ",
+          switch(why,
+            values = "its values there match no other table.",
+            type = "its type there differs from the linked tables.",
+            noise = "it is drawn as noise there."
+          )
+        ),
+        i = switch(why,
+          values = paste0(
+            "It is masked on its own there, so a join on it finds no row in ",
+            "the other tables, as in the source."
+          ),
+          type = paste0(
+            "It is masked on its own there. Give it one type in every table ",
+            "if the tables are to join on it."
+          ),
+          noise = paste0(
+            "A join on it does not pair the rows that match in the source. ",
+            "Name it in {.arg links} to give it the same codes in every table."
+          )
+        )
+      ), class = "masque_table_not_linked")
+    }
   }
 }
 
-# TRUE when `col` has action "noise" in any of the tables named.
-.any_noise_action <- function(roles, tabs, col) {
-  any(vapply(tabs, function(nm) {
+# TRUE for each of the tables where `col` has the action.
+.has_action <- function(roles, tabs, col, action) {
+  vapply(tabs, function(nm) {
     r <- roles[[nm]]
-    isTRUE(any(r$action[r$col == col] == "noise"))
-  }, logical(1L)))
-}
-
-# All categorical, or all numeric/integer: linkable. Mixed kinds are not.
-.kinds_compatible <- function(kinds) {
-  u <- unique(kinds)
-  all(u %in% .categorical_kinds()) ||
-    all(u %in% .numeric_kinds())
+    isTRUE(any(r$action[r$col == col] == action))
+  }, logical(1L))
 }
 
 # Shared alias map per link group, over the union of its values. A link kept
@@ -529,6 +566,7 @@ mask_set <- function(input,
     rep(list(list()), length(tables)), names(tables)
   )
   kept_groups <- list()
+  coded <- integer()
 
   for (g in link_groups) {
     col <- g$name
@@ -544,10 +582,12 @@ mask_set <- function(input,
     }))))
     if (!length(union_vals)) next
 
-    width <- max(3L, nchar(as.character(length(union_vals))))
-    aliases <- sprintf(
-      paste0("%s_K%0", width, "d"), col, seq_along(union_vals)
-    )
+    # A second link on the same name continues the numbering of the first.
+    used <- sum(coded[names(coded) == col])
+    coded <- c(coded, stats::setNames(length(union_vals), col))
+    codes <- used + seq_along(union_vals)
+    width <- max(3L, nchar(as.character(max(codes))))
+    aliases <- sprintf(paste0("%s_K%0", width, "d"), col, codes)
     # Random assignment, as in alias_levels(): a sorted map could be inverted
     # from a public vocabulary.
     map <- stats::setNames(
@@ -555,7 +595,7 @@ mask_set <- function(input,
     )
 
     g$map <- map
-    kept_groups[[col]] <- g
+    kept_groups <- c(kept_groups, list(g))
     for (nm in g$tables) {
       shared_by_table[[nm]][[col]] <- map
     }

@@ -775,8 +775,9 @@ head(unique(ag$gen), 3L)
 with its real values, with a warning, because masque does not propose
 aliasing for a numeric environment column. A linked key gets aliases of the form `<col>_K001`,
 such as `gen_K001`, from one map shared by every table. Tables are linked
-where their values overlap. A table that shares no value with the others is
-left out of the link, and `mask_set()` warns, because its codes will not join.
+where their values overlap. A table is left out of the link when it
+shares no value with the others, holds the key in another type, or draws it as
+noise. `mask_set()` then warns, because its codes will not join.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one
