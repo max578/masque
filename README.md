@@ -79,8 +79,8 @@ df <- read.csv(f, stringsAsFactors = TRUE)
 roles <- propose_roles(df)
 roles <- set_role(roles, "gen", role = "treatment")
 
-# Mask and audit. The default copy keeps the design and the missing values;
-# every other value is drawn independently.
+# Mask and audit. The default copy keeps the design and the missing values,
+# replaces labels with codes and draws all other values independently.
 m <- masque(df, roles = roles)
 
 synth <- synthetic(m)   # hand this to the analyst

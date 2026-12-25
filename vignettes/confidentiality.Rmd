@@ -74,9 +74,9 @@ experimental design and the pattern of missing values are kept exactly, and
 labels are replaced by codes. This is `mode = "null"`. It keeps none of
 the relationships among outcome and covariate values. The design layout,
 the joint pattern of missing cells and which columns are constant within
-a unit remain visible. A missing cell can itself be informative: a relapse
-date that is empty for every patient without a relapse gives the number of
-relapses in each arm. Drop such a column, or fill its gaps, before masking.
+a unit remain visible. The missing cells can disclose information. Empty
+relapse dates, for example, show how many patients relapsed in each arm. Drop
+or fill such a column before masking.
 
 If a pipeline needs those relationships, choose a mode that keeps them.
 `mode = "local"` is for the data owner's own development and keeps labels

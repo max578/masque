@@ -1,27 +1,28 @@
 # masque 0.18.1
 
-This release fixes faults through which a clone could keep more of the
-original than documented, or be wrong without a warning. Make new clones of
-any table shared from 0.18.0 or earlier.
+This release fixes bugs that could leave more of the original data in a clone
+than documented, or give a wrong result without a warning. If you shared a
+clone made with 0.18.0 or earlier, make a new one.
 
 ## Behaviour changes
 
 * A call without `seed` now draws a fresh 256-bit key, so two calls give two
   clones and `set.seed()` no longer repeats one. The recipe holds the key.
   Pass it as `seed` to repeat the clone. An integer seed gives the same
-  single-table clone as in 0.18.0, apart from the fixes below, and can be
-  found from the clone, so use one only for a clone you keep.
+  single-table clone as in 0.18.0, apart from the changes below. Anyone who
+  has the clone can recover an integer seed by trying them all. Do not use one
+  for a clone you will share.
 * Each table of a set draws from a random stream of its own. The tables shared
   one before, which related their values to each other. Set clones therefore
   change under every seed.
-* In null and collaborate mode, a treatment or kept design column found by
-  `detect_design()` alone is no longer applied. A
-  `masque_detected_role_not_applied` warning gives the `set_role()` call that
-  confirms it. A genotype column called `gen` needs that call. Columns with a
+* In null and collaborate mode you now confirm a treatment, or a design column
+  that would be kept, when only `detect_design()` suggests it. A
+  `masque_detected_role_not_applied` warning gives the `set_role()` call. A genotype column called `gen` needs that call. Columns with a
   design or treatment name, and local mode, are unchanged.
 * A numeric or date noise column with fewer than 12 distinct values takes the
-  standard draw, with the `masque_noise_small_sample` warning. The count was
-  of cells, so a long column of few values came back almost as it was.
+  standard draw, which ignores the values, with the
+  `masque_noise_small_sample` warning. In 0.18.0 a long column of a few
+  distinct values could come back almost unchanged.
 * A scrambled column with one to four observed values is refused in null and
   collaborate mode. In a conditional clone, a column with that few values in a
   stratum is drawn from the whole column, with a `masque_conditional_sparse`
@@ -35,24 +36,23 @@ any table shared from 0.18.0 or earlier.
 
 ## Bug fixes
 
-* The clone is a new table. A `data.table` index, key or attribute of the
-  original no longer passes to it. An index gave the original row order.
+* Text in braces in a column, table or label name was run as R code when a
+  result was printed. It is now printed as it is.
+* The clone no longer inherits the keys, indices and attributes of a
+  `data.table`. An inherited index could give away the original row order.
 * Blank labels are coded like any other label and map back. They became
   missing before.
-* Tables of a set are linked where their values overlap in pairs. One table
-  with other values no longer breaks the link between the rest. A table left out raises
-  `masque_table_not_linked`.
-* A column dropped because its name suggests personal data stays dropped when
-  the roles table is used in another mode. It came back before. To keep such a
-  column, use `set_role()`. An edit of `roles$role` alone leaves it dropped.
+* Tables of a set stay linked when one of them shares no value with the
+  others. That table is left out, with a `masque_table_not_linked` warning.
+* A column dropped because its name suggests personal data now stays dropped
+  when the roles table is used in another mode. To keep such a column, use
+  `set_role()`. Editing `roles$role` is not enough.
 * `save_plan()` keeps the personal-data flag, so a kept contact column is
   still graded HIGH after `read_plan()`.
 * `set_role()` on a roles table without a mode uses the null-mode defaults.
 * The copula keeps the distribution of a column with few distinct values. A
   0/1 column with 5 per cent ones could lose them all.
 * `apply_recipe()` accepts the original table when it has row names.
-* Column, table and label names that contain braces print as they are. The
-  text in braces was run as code.
 
 ## Other changes
 

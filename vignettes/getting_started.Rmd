@@ -88,7 +88,7 @@ In more detail, the default clone:
   deciles and 99th percentile. Every value lies between the 1st and 99th
   percentiles, apart from the rounding that keeps whole numbers whole. A
   column with fewer than 12 distinct values, such as a score from 1 to 5, is
-  drawn on a fixed scale instead, with a warning.
+  drawn on a fixed scale that ignores the values, and `mask()` warns.
 * draws each categorical covariate uniformly over its levels, relabelled as
   codes such as `soil_L001`. A logical column is drawn uniformly over the
   values it holds.
@@ -150,8 +150,8 @@ plan <- propose_roles(df)
 ```
 
 `gen` holds the genotypes, but the name does not say so. The structure of
-the table suggests a treatment. Keeping a treatment leaves its allocation to
-the plots in the clone, so the package asks the data owner to confirm it. The
+the table suggests a treatment. The clone shows which plots share a
+treatment, and `masque` therefore asks the data owner to confirm it. The
 warning gives the call:
 
 ```{r one-call-mask}
@@ -166,8 +166,8 @@ tally.
 
 In an interactive console, `masque(df)` on its own proposes the plan, shows
 it, and asks whether to proceed, edit or stop. The vignette passes a `seed`
-so that its output repeats. Leave `seed` out for a clone that will be handed
-over, because an integer seed can be found from the clone. The recipe holds
+so that its output repeats. Leave `seed` out for a clone you will share,
+because an integer seed can be recovered from the clone. The recipe holds
 what is needed to repeat it.
 
 The result carries the synthetic data and the private recipe:
@@ -362,8 +362,8 @@ table at once, aliasing any shared key (a site code, a genotype name)
 `masque(set_dir)` is enough to mask a folder. On this one it warns about two
 columns. `gen` has to be confirmed as the treatment, as before. `year` is an
 environment column, but it is numeric, so its real values would be kept.
-Converting it to a factor replaces them with codes. Both are settled by
-reading the tables and building the plans first:
+Converting it to a factor replaces them with codes. To fix both, read the
+tables, convert `year` and edit the plans before masking:
 
 ```{r set, warning = FALSE}
 set_dir <- system.file("extdata", "met_set", package = "masque")
@@ -377,8 +377,8 @@ ms
 
 The environment column `env` and the genotype column `gen` appear in both
 tables and are masked to the same codes in each, so the `agronomy` and
-`quality` tables still join. A key shared across tables takes a `_K` code,
-such as `gen_K056`.
+`quality` tables still join. The columns that join the tables get codes with
+`_K`, such as `gen_K056`.
 
 ```{r set-year}
 knitr::kable(

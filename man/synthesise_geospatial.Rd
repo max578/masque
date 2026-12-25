@@ -75,9 +75,9 @@ plausible points. The synthetic ends up with:
 (five trial sites in NSW in the original give five fake sites in
 NSW when each holds several rows);}
 \item{the original's per-site replication, on average}{
-(each row is assigned to a fake site at random, in proportion to
-the real sites' counts, so a site of one or two rows can receive
-none);}
+(rows are assigned to fake sites at random, in proportion to the
+real sites' counts. Small sites may get no rows, and the clone then
+has fewer sites than the original);}
 \item{within-site tight clustering and between-site spread}{
 (small jitter within site; larger spread between sites within
 each anchor centroid's neighbourhood).}

@@ -70,7 +70,8 @@
 #'
 #' Summary noise needs at least 12 distinct finite values, since eleven or
 #' fewer are recovered exactly from the eleven summary points. A numeric or
-#' date column with fewer takes the standard draw instead, with a
+#' date column with fewer takes the standard draw instead, which is on a fixed
+#' scale and ignores the values (see `noise`), with a
 #' `masque_noise_small_sample` warning. A score from 1 to 5 is such a column,
 #' however many rows it has, and its clone can leave the range 1 to 5. For a
 #' column constant within a design unit, the values counted are those of the
