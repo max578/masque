@@ -196,3 +196,61 @@ test_that("the printed call runs as pasted, whatever the column name", {
     expect_identical(r$role[r$col == nm], "treatment", label = encodeString(nm))
   }
 })
+
+# Three tables with a line column that only detection reads as a treatment.
+line_set <- function(name = "gen") {
+  tabs <- lapply(stats::setNames(1:3, c("agronomy", "lab \"2\"", "q{1}")), function(k) {
+    d <- expand.grid(rep = 1:4, g = paste0("L", 1:10), stringsAsFactors = FALSE)
+    d$y <- withr::with_seed(8 + k, stats::rnorm(40L))
+    names(d)[2:3] <- c(name, paste0("y", k))
+    d
+  })
+  c(tabs, list(plain = data.frame(z = tabs[[1L]]$y1)))
+}
+
+# The value of `expr`, and its not-applied warnings.
+caught <- function(expr) {
+  seen <- list()
+  value <- withCallingHandlers(
+    suppressWarnings(expr, classes = "masque_name_repaired"),
+    masque_detected_role_not_applied = function(w) {
+      seen[[length(seen) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+    }
+  )
+  list(value = value, warnings = seen)
+}
+
+test_that("a set gives one warning, whose calls run as pasted", {
+  withr::local_options(cli.width = 60L, width = 60L)
+  for (nm in c("gen", "gen line", "g\"{a}")) {
+    input <- line_set(nm)
+    for (md in c("null", "collaborate")) {
+      runs <- list(
+        mask_set = caught(mask_set(input, mode = md, seed = 1L, quiet = TRUE)),
+        masque = caught(masque(input, mode = md, ask = FALSE, seed = 1L,
+                               quiet = TRUE))
+      )
+      for (fn in names(runs)) {
+        where <- paste(fn, md, encodeString(nm))
+        expect_length(runs[[fn]]$warnings, 1L)
+        w <- runs[[fn]]$warnings[[1L]]
+        expect_identical(w$tables, names(input)[1:3], label = where)
+        expect_identical(w$cols, rep(nm, 3L), label = where)
+        # Paste the indented lines of the printed text, as a reader would.
+        lines <- strsplit(cli::ansi_strip(conditionMessage(w)), "\n")[[1L]]
+        at <- grep("^  roles", lines)
+        expect_length(at, 4L)
+        env <- list2env(list(input = input))
+        quiet_detection(eval(parse(text = lines[at]), env))
+        for (tab in names(input)[1:3]) {
+          r <- env$roles[[tab]]
+          expect_identical(r$role[r$col == nm], "treatment", label = where)
+        }
+        again <- caught(mask_set(input, roles = env$roles, seed = 1L, quiet = TRUE))
+        expect_length(again$warnings, 0L)
+        expect_length(recipe(again$value)@links, 1L)
+      }
+    }
+  }
+})

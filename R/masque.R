@@ -224,15 +224,19 @@ masque <- function(input,
     split <- .split_conformance(input)
     tables <- read_set(split$input, sheets = sheets)
     to_mask <- setdiff(names(tables), info)
-    roles <- lapply(to_mask, function(nm) {
-      cl <- withCallingHandlers(
-        clean_table(tables[[nm]], clean = clean, quiet = TRUE),
+    cleaned <- lapply(tables[to_mask], function(tab) {
+      withCallingHandlers(
+        clean_table(tab, clean = clean, quiet = TRUE),
         masque_name_repaired = function(w) invokeRestart("muffleWarning")
       )
-      r <- propose_roles(cl$data, mode = mode %||% "null", detect = detect)
-      .masque_review(r, ask, quiet, label = nm)
     })
-    names(roles) <- to_mask
+    roles <- .propose_set_roles(
+      lapply(cleaned, `[[`, "data"), lapply(cleaned, `[[`, "name_map"),
+      mode %||% "null", detect
+    )
+    roles[] <- lapply(to_mask, function(nm) {
+      .masque_review(roles[[nm]], ask, quiet, label = nm)
+    })
     tables[names(split$conformed)] <- split$conformed
     # Read once: the tables go on, not the path.
     input <- tables

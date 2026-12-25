@@ -215,10 +215,7 @@ mask_set <- function(input,
   # Roles: proposed per table unless supplied. Supplied roles may name the
   # original headers or the cleaned ones.
   if (is.null(roles)) {
-    roles <- lapply(tables, function(tab) {
-      propose_roles(tab, mode = mode)
-    })
-    names(roles) <- table_names
+    roles <- .propose_set_roles(tables, lapply(cleaning, `[[`, "name_map"), mode)
   } else {
     .check_roles_list(roles, tables)
     for (nm in table_names) {

@@ -17,8 +17,10 @@ clone made with 0.18.0 or earlier, make a new one.
   change under every seed.
 * In null and collaborate mode you now confirm a treatment, or a design column
   that would be kept, when only `detect_design()` suggests it. A
-  `masque_detected_role_not_applied` warning gives the `set_role()` call. A genotype column called `gen` needs that call. Columns with a
-  design or treatment name, and local mode, are unchanged.
+  `masque_detected_role_not_applied` warning gives the `set_role()` call. For
+  a set, one warning gives the calls for every table. A genotype column called
+  `gen` needs that call. Columns with a design or treatment name, and local
+  mode, are unchanged.
 * A numeric or date noise column with fewer than 12 distinct values takes the
   standard draw, which ignores the values, with the
   `masque_noise_small_sample` warning. In 0.18.0 a long column of a few

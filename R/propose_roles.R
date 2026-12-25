@@ -114,7 +114,8 @@
 #' because either would leave the column's values, or their pattern over the
 #' rows, in the clone. The column's note names the suggestion, and a
 #' `masque_detected_role_not_applied` warning gives the [set_role()] call that
-#' applies it. A genotype column called `gen` is a common case: confirm it with
+#' applies it. [mask_set()] and [masque()] give one such warning for a whole
+#' set, with the calls for each table. A genotype column called `gen` is a common case: confirm it with
 #' `set_role(roles, "gen", role = "treatment")`, or its values are redrawn.
 #'
 #' For a column without a treatment-pattern name, a treatment hint from the
@@ -310,27 +311,73 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   )
 }
 
+# Proposed roles for each table of a set, with one warning for the whole set.
+# Columns are named there as in the source, before `name_maps` repaired them.
+.propose_set_roles <- function(tables, name_maps, mode, detect = TRUE) {
+  held <- list()
+  roles <- lapply(stats::setNames(nm = names(tables)), function(nm) {
+    withCallingHandlers(
+      propose_roles(tables[[nm]], mode = mode, detect = detect),
+      masque_detected_role_not_applied = function(w) {
+        i <- match(w$cols, name_maps[[nm]])
+        cols <- ifelse(is.na(i), w$cols, names(name_maps[[nm]])[i])
+        held[[nm]] <<- data.frame(table = nm, col = cols, suggested = w$suggested)
+        invokeRestart("muffleWarning")
+      }
+    )
+  })
+  if (length(held)) {
+    held <- do.call(rbind, held)
+    .warn_detected_not_applied(held$col, held$suggested, mode, held$table)
+  }
+  roles
+}
+
 # Warn that detected roles were left unapplied, with the call applying each.
-.warn_detected_not_applied <- function(cols, suggested, mode) {
+# `tables` gives the table of each column when the call masks a set.
+.warn_detected_not_applied <- function(cols, suggested, mode, tables = NULL) {
+  in_set <- !is.null(tables)
+  target <- if (in_set) {
+    sprintf("roles[[%s]]", encodeString(tables, quote = "\""))
+  } else {
+    "roles"
+  }
   calls <- sprintf(
-    "set_role(roles, %s, role = \"%s\")", encodeString(cols, quote = "\""), suggested
+    "set_role(%s, %s, role = \"%s\")",
+    target, encodeString(cols, quote = "\""), suggested
   )
+  lines <- if (in_set) {
+    c(
+      sprintf("roles <- lapply(read_set(input), propose_roles, mode = \"%s\")", mode),
+      paste(target, "<-", calls)
+    )
+  } else {
+    calls
+  }
+  shown <- unique(cols)
   text <- cli::format_warning(c(
     paste0(
-      "Detection suggests a role for {.field {cols}} that {.val {mode}} ",
+      "Detection suggests a role for {.field {shown}} that {.val {mode}} ",
       "mode does not apply on its own."
     ),
     i = paste0(
       "A detected treatment or kept design column leaves its values, or ",
       "their row-by-row pattern, in the clone."
     ),
-    i = "To apply one after review:"
+    i = if (in_set) {
+      paste0(
+        "To apply one after review, edit the roles tables of the set and ",
+        "pass them as {.arg roles}:"
+      )
+    } else {
+      "To apply one after review:"
+    }
   ))
   # The calls stay outside cli, which would wrap a long name inside its quotes.
   warning(warningCondition(
-    paste(c(text, paste0("  ", calls)), collapse = "\n"),
+    paste(c(text, paste0("  ", lines)), collapse = "\n"),
     class = "masque_detected_role_not_applied",
-    cols = cols, suggested = suggested, calls = calls
+    cols = cols, suggested = suggested, calls = calls, tables = tables
   ))
 }
 
