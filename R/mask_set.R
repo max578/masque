@@ -27,7 +27,15 @@
 #' In null and collaborate mode a categorical covariate is not a link either,
 #' because one code per value would keep its pattern over the rows. To join on
 #' it, give it the role `treatment` or `design` if that is what it is, or name
-#' it in `links`. [audit_mask()] grades a covariate named there `medium`.
+#' it in `links`. [audit_mask()] grades a covariate named there `medium`, or
+#' `high` in a table where a single row holds one of its levels, as in a lookup
+#' table with one row per key. [write_set()] refuses a set with a `high` column
+#' unless `allow_high = TRUE`.
+#'
+#' A `masque_table_not_linked` warning names the tables when a shared label, or
+#' a shared whole number that looks like a key, is simulated in all of them, so
+#' that a join on it is lost. Columns drawn as noise in every table, the
+#' default in null mode, are not named.
 #'
 #' A table whose values in the column overlap no other table's is left out of
 #' the link and masked on its own, with a `masque_table_not_linked` warning.
@@ -49,7 +57,8 @@
 #'   shared column is left out of the automatic links, and dropped, when you
 #'   give it the action `drop` or its name suggests personal data. An
 #'   identifier or text key that is only dropped by default is linked and
-#'   coded, so that the tables still join. A
+#'   coded, so that the tables still join, unless every other table simulates
+#'   it: it then leaves the clone, and a warning says so. A
 #'   named column that no two tables can be linked on, because the types differ
 #'   or no value is shared, stops the call with `masque_bad_links_refusal`. A
 #'   table left out of a link that the others have is named in a
@@ -59,8 +68,8 @@
 #'   different modes must be reconciled explicitly. Otherwise default to
 #'   `"null"`. In null and collaborate mode a categorical covariate is not
 #'   linked across tables unless it is named in `links`, and in every mode the
-#'   same holds for a simulated number. A warning says so when another table
-#'   holds the same values as a coded or kept column.
+#'   same holds for a simulated number. See the section on links for the
+#'   warnings.
 #' @param seed `NULL` (default), an integer, or the key of an earlier bundle; see
 #'   [mask()]. Each table draws from a stream of its own derived from it.
 #' @param clean Hygiene mode passed to [clean_table()] for every table
@@ -463,7 +472,7 @@ mask_set <- function(input,
   named <- is.character(links)
   groups <- list()
   for (col in multi) {
-    tabs <- name_tables[[col]]
+    shared <- tabs <- name_tables[[col]]
     if (!named) {
       tabs <- tabs[!.stays_dropped(roles, tabs, col)]
       if (length(tabs) < 2L) next
@@ -489,8 +498,11 @@ mask_set <- function(input,
         "its type differs between tables, or is neither labels nor numbers"
       })
     }
-    # Such a table is named when a coded or kept table shares its values.
-    drawn_out <- .overlaps_another(vals, family, !is_drawn, is_drawn)
+    # Such a table is named when a coded or kept table shares its values, or
+    # when the column looks like a key that every table redraws.
+    drawn_out <- .overlaps_another(vals, family, !is_drawn, is_drawn) |
+      .overlaps_another(vals, family, is_redrawn & !is_noise) |
+      .same_whole_numbers(tables, tabs, col, is_measured)
     type_out <- !family %in% family[linked]
     left <- any(linked) & !linked & !drawn_out
     out <- list(
@@ -499,16 +511,22 @@ mask_set <- function(input,
       measured = tabs[drawn_out & is_measured],
       redrawn = tabs[drawn_out & is_redrawn & !is_noise]
     )
+    # What the warning adds: tables whose clone loses the column, and tables
+    # that only a name in `links` would link.
+    gone <- tabs[!linked & .has_action(roles, tabs, col, "drop")]
+    aside <- c(setdiff(shared, tabs), tabs[drawn_out])
     # One link per type, so that a kept number is not coded with the labels.
     for (f in unique(family[linked])) {
       groups <- c(groups, list(list(
-        name = col, tables = tabs[linked & family %in% f], unlinked = out
+        name = col, tables = tabs[linked & family %in% f], unlinked = out,
+        gone = gone, aside = aside
       )))
       out <- list()
     }
     if (length(out$noise) || length(out$measured) || length(out$redrawn)) {
       groups <- c(groups, list(list(
-        name = col, tables = character(), unlinked = out
+        name = col, tables = character(), unlinked = out,
+        gone = gone, aside = aside
       )))
     }
   }
@@ -549,6 +567,23 @@ mask_set <- function(input,
   }, logical(1L))
 }
 
+# TRUE for each of the tables in `among` where `col` holds whole numbers that
+# are all found in another such table, or the reverse: a key, not a measurement.
+.same_whole_numbers <- function(tables, tabs, col, among) {
+  vals <- lapply(tabs[among], function(nm) {
+    x <- unique(stats::na.omit(as.numeric(tables[[nm]][[col]])))
+    if (all(x == round(x))) x
+  })
+  out <- logical(length(tabs))
+  out[among] <- vapply(seq_along(vals), function(i) {
+    any(vapply(vals[-i], function(other) {
+      min(length(vals[[i]]), length(other)) > 0L &&
+        (all(vals[[i]] %in% other) || all(other %in% vals[[i]]))
+    }, logical(1L)))
+  }, logical(1L))
+  out
+}
+
 # Stop on a column named in `links` that no two tables can be linked on.
 .refuse_link <- function(col, why) {
   cli::cli_abort(c(
@@ -557,12 +592,39 @@ mask_set <- function(input,
   ), class = c("masque_bad_links_refusal", "orchestra_refusal"))
 }
 
+# How to name `g` in `links` without losing an automatic link, and which other
+# tables that would code the column in.
+.links_advice <- function(g, link_groups) {
+  is_auto <- vapply(link_groups, function(x) length(x$tables) > 0L, logical(1L))
+  auto <- link_groups[is_auto]
+  cols <- unique(c(vapply(auto, `[[`, character(1L), "name"), g$name))
+  call <- paste0(
+    "links = ", if (length(cols) > 1L) "c(",
+    paste(encodeString(cols, quote = "\""), collapse = ", "),
+    if (length(cols) > 1L) ")"
+  )
+  # The tables this warning names are the ones the advice is meant for.
+  meant <- unlist(g$unlinked, use.names = FALSE)
+  also <- unlist(lapply(c(auto, list(g)), function(x) {
+    extra <- setdiff(x$aside, if (identical(x$name, g$name)) meant)
+    if (length(extra)) {
+      paste0(
+        encodeString(x$name, quote = "\""), " in ",
+        paste(encodeString(extra, quote = "\""), collapse = ", ")
+      )
+    }
+  }))
+  list(call = call, several = length(cols) > 1L, also = unique(also))
+}
+
 # Warn, whatever `quiet` says, about each table a link leaves out, and why.
 .warn_tables_not_linked <- function(link_groups) {
   for (g in link_groups) {
     for (why in names(g$unlinked)) {
       left <- g$unlinked[[why]]
       if (!length(left)) next
+      drawn <- why %in% c("noise", "measured", "redrawn")
+      advice <- .links_advice(g, link_groups)
       cli::cli_warn(c(
         paste0(
           "Column {.val {g$name}} is not linked in {.val {left}}: ",
@@ -583,17 +645,26 @@ mask_set <- function(input,
             "It is masked on its own there. Give it one type in every table ",
             "if the tables are to join on it."
           ),
-          noise = ,
-          measured = paste0(
-            "A join on it does not pair the rows that match in the source. ",
-            "Name it in {.arg links} to give it the same codes in every table."
-          ),
-          redrawn = paste0(
-            "A join on it does not pair the rows that match in the source. If ",
-            "it is a treatment or a design column, say so with ",
-            "{.fn set_role}, or name it in {.arg links}."
-          )
-        )
+          "A join on it does not pair the rows that match in the source."
+        ),
+        i = if (length(g$gone)) paste0(
+          "It is dropped by default in {.val {g$gone}}, so the clone there ",
+          "has no such column."
+        ),
+        i = if (identical(why, "redrawn")) paste0(
+          "If it is a treatment or a design column, say so in {.val {left}}, ",
+          "with {.code set_role(..., role = \"treatment\")} or ",
+          "{.code set_role(..., role = \"design\", action = \"alias\")}."
+        ),
+        i = if (drawn) paste0(
+          "To give it the same codes in every table, pass {.code {advice$call}}.",
+          if (advice$several) {
+            " {.arg links} replaces the automatic links, so it names them too."
+          }
+        ),
+        "!" = if (drawn && length(advice$also)) {
+          "That also codes {advice$also}, where it is not linked now."
+        }
       ), class = "masque_table_not_linked")
     }
   }

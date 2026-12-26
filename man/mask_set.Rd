@@ -43,7 +43,8 @@ column named there is aliased from its real values instead of drawn. A
 shared column is left out of the automatic links, and dropped, when you
 give it the action \code{drop} or its name suggests personal data. An
 identifier or text key that is only dropped by default is linked and
-coded, so that the tables still join. A
+coded, so that the tables still join, unless every other table simulates
+it: it then leaves the clone, and a warning says so. A
 named column that no two tables can be linked on, because the types differ
 or no value is shared, stops the call with \code{masque_bad_links_refusal}. A
 table left out of a link that the others have is named in a
@@ -54,8 +55,8 @@ and \code{roles} are supplied, inherit their common mode. Tables prepared for
 different modes must be reconciled explicitly. Otherwise default to
 \code{"null"}. In null and collaborate mode a categorical covariate is not
 linked across tables unless it is named in \code{links}, and in every mode the
-same holds for a simulated number. A warning says so when another table
-holds the same values as a coded or kept column.}
+same holds for a simulated number. See the section on links for the
+warnings.}
 
 \item{seed}{\code{NULL} (default), an integer, or the key of an earlier bundle; see
 \code{\link[=mask]{mask()}}. Each table draws from a stream of its own derived from it.}
@@ -138,7 +139,15 @@ two tables hold the same values, as rounded yields do. Name a numeric key in
 In null and collaborate mode a categorical covariate is not a link either,
 because one code per value would keep its pattern over the rows. To join on
 it, give it the role \code{treatment} or \code{design} if that is what it is, or name
-it in \code{links}. \code{\link[=audit_mask]{audit_mask()}} grades a covariate named there \code{medium}.
+it in \code{links}. \code{\link[=audit_mask]{audit_mask()}} grades a covariate named there \code{medium}, or
+\code{high} in a table where a single row holds one of its levels, as in a lookup
+table with one row per key. \code{\link[=write_set]{write_set()}} refuses a set with a \code{high} column
+unless \code{allow_high = TRUE}.
+
+A \code{masque_table_not_linked} warning names the tables when a shared label, or
+a shared whole number that looks like a key, is simulated in all of them, so
+that a join on it is lost. Columns drawn as noise in every table, the
+default in null mode, are not named.
 
 A table whose values in the column overlap no other table's is left out of
 the link and masked on its own, with a \code{masque_table_not_linked} warning.

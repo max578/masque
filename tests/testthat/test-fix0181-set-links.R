@@ -389,7 +389,10 @@ test_that("a numeric key is linked when it is coded, or named in `links`", {
   )
   r <- lapply(tabs, propose_roles, mode = "collaborate", detect = FALSE)
   drawn <- lapply(r, set_role, "paddock", role = "covariate")
-  m <- mask_set(tabs, roles = drawn, seed = 1L, quiet = TRUE)
+  expect_warning(
+    m <- mask_set(tabs, roles = drawn, seed = 1L, quiet = TRUE),
+    "links = \"paddock\"", class = "masque_table_not_linked"
+  )
   expect_length(recipe(m)@links, 0L)
   coded <- lapply(r, set_role, "paddock", role = "treatment", action = "alias")
   runs <- list(
@@ -512,11 +515,18 @@ test_that("a shared categorical covariate is redrawn, not coded in place", {
     for (action in c("alias", "scramble", "noise")) {
       r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
       r <- lapply(r, set_role, c("soil", "wet"), role = "covariate", action = action)
-      expect_no_warning(
-        m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
-        class = "masque_table_not_linked"
-      )
       where <- paste(mode, action)
+      n <- 0L
+      m <- withCallingHandlers(
+        mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+        masque_table_not_linked = function(w) {
+          n <<- n + 1L
+          invokeRestart("muffleWarning")
+        }
+      )
+      # Null mode draws every column as noise by default and does not say so.
+      quiet <- mode == "null" && action == "noise"
+      expect_identical(n, if (quiet) 0L else 2L, label = where)
       expect_length(recipe(m)@links, 0L)
       for (nm in names(tabs)) {
         expect_false(same_groups(synthetic(m)[[nm]]$soil, tabs[[nm]]$soil), label = where)
@@ -535,8 +545,9 @@ test_that("an unconfirmed `gen` keeps no row pattern in a set", {
     lab = data.frame(gen = rep(paste0("g", 1:10), 3L), p = round(cos(1:30), 3))
   )
   for (mode in c("null", "collaborate")) {
-    m <- quiet_detection(
-      mask_set(tabs, mode = mode, seed = 1L, quiet = TRUE)
+    m <- suppressWarnings(
+      quiet_detection(mask_set(tabs, mode = mode, seed = 1L, quiet = TRUE)),
+      classes = "masque_table_not_linked"
     )
     expect_identical(recipe(m)@recipes$plots@roles$role[2L], "covariate")
     expect_false(same_groups(synthetic(m)$plots$gen, tabs$plots$gen), label = mode)

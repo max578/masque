@@ -212,7 +212,10 @@ line_set <- function(name = "gen") {
 caught <- function(expr) {
   seen <- list()
   value <- withCallingHandlers(
-    suppressWarnings(expr, classes = "masque_name_repaired"),
+    # Unconfirmed, the column joins no tables, which has a warning of its own.
+    suppressWarnings(
+      expr, classes = c("masque_name_repaired", "masque_table_not_linked")
+    ),
     masque_detected_role_not_applied = function(w) {
       seen[[length(seen) + 1L]] <<- w
       invokeRestart("muffleWarning")

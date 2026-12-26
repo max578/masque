@@ -832,7 +832,7 @@
     (is.na(action) || action == "scramble")) {
     bits <- c(bits, "date/time row-permuted")
   }
-  if (identical(action, "noise")) {
+  if (identical(action, "noise") && !isTRUE(linked)) {
     bits <- c(bits, "independent draws (noise)")
   }
   if (alias_status == "passthrough" && role == "treatment" && collab) {
