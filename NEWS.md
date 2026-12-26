@@ -20,7 +20,9 @@ clone made with 0.18.0 or earlier, make a new one.
   `masque_detected_role_not_applied` warning gives the `set_role()` call. For
   a set, one warning gives the calls for every table. A genotype column called
   `gen` needs that call. Columns with a design or treatment name, and local
-  mode, are unchanged.
+  mode, are unchanged. The same holds for a roles table proposed in local mode
+  and used in null or collaborate mode, unless you set the column with
+  `set_role()`.
 * A numeric or date noise column with fewer than 12 distinct values takes the
   standard draw, which ignores the values, with the
   `masque_noise_small_sample` warning. In 0.18.0 a long column of a few
@@ -45,8 +47,22 @@ clone made with 0.18.0 or earlier, make a new one.
 * Clones with two or more scrambled numeric columns change under the same
   seed, because of the copula fix below.
 
+* In a conditional clone, a block, site or other design level with fewer than
+  three observed values of a column no longer passes its own mean to the
+  clone, and neither does a treatment level with one. The rule counted rows
+  before, so the only yield measured at a site could be read from the clone.
+  `audit_mask()` counts observed values too.
+
 ## Bug fixes
 
+* `mask_set()` settles the roles tables for the mode in use before it links the
+  tables. With roles proposed in another mode, the same site could get
+  different codes in different tables, so a join paired the wrong sites, and a
+  shared covariate could keep its row pattern.
+* A detected environment is coded in collaborate mode whichever mode the roles
+  were proposed in. Its real labels were kept when the roles came from null or
+  local mode.
+* A blank label held by one row no longer stops a conditional clone.
 * Text in braces in a column, table or label name was run as R code when a
   result, a control spec or a plan was printed, a plan read from a file
   included. It is now printed as it is.

@@ -221,11 +221,15 @@ crosses the trust boundary.
   microdata for public- and scientific-use files and estimates
   disclosure risk.
 
-Both produce data meant to be analysed in place of the original. masque
-produces a development copy: analysts write code on it and the data owner
-runs that code on the real data through the private recipe. It keeps the
-experimental design (treatments, blocks, plots), and a conditional clone
-(`conditional = TRUE`) also keeps the treatment means of the outcome.
+synthpop, like masque, provides test data: analysts develop code on the
+synthetic copy, and the final analysis runs on the original. sdcMicro
+produces files that are released for analysis. masque is made for designed
+experiments. It keeps the design (treatments, blocks, plots) exactly and
+replaces its labels with codes, and by default it draws every other column
+independently. Its private recipe codes the real table in the same way, so
+the finished code runs on it, and turns the codes in the results back into
+the real labels. A conditional clone (`conditional = TRUE`) also keeps the
+treatment means of the outcome.
 Every column's role and action is checked against a fixed vocabulary
 before anything is masked.
 

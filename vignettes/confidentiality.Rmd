@@ -49,7 +49,7 @@ the *synthetic* crosses the trust boundary:
 | Synthetic + recipe | Original raw values | Nothing: together they undo every alias |
 | Recipe only | Original raw values | The row values, which the recipe does not hold. It does hold the real labels, the original column names, the seed or key, and each numeric column's exact range |
 | Synthetic + external side information | Identity of treatments / sites | Where labels are aliased or coded, the vocabulary and its order. A preserved design footprint or a `keep` column is recognisable, level frequencies are unchanged, and side information can often match them |
-| Conditional clone (`conditional = TRUE`) | Outcome mean of a treatment or design level | Nothing: the clone reproduces the outcome mean of each treatment, block and environment level. A level with only a few plots reveals close to its real mean; a level with a single plot is pooled with the other single-plot levels first |
+| Conditional clone (`conditional = TRUE`) | Outcome mean of a treatment or design level | Nothing: the clone reproduces the outcome mean of each treatment, block and environment level. A level with only a few plots reveals close to its real mean; a design level with fewer than three observed values of the outcome is pooled with the other such levels first, or gets no mean of its own, and so is a treatment level with one |
 
 `masque` keeps enough structure for a pipeline to run unchanged. Three
 modes set the balance between privacy and fidelity. Every translation is
