@@ -182,7 +182,7 @@ test_that("the audit counts observed values when it looks at small levels", {
   })
 }
 
-test_that("the audit grades small blocks alike however they are labelled", {
+test_that("the audit sees small blocks numbered within a site", {
   grade <- function(i, nested) {
     m <- .fl_site_clone(.fl_blocks(i, nested), i)
     m@audit$leakage_class[m@audit$col == "yield"]

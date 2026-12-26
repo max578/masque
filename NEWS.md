@@ -71,9 +71,9 @@ clone made with 0.18.0 or earlier, make a new one.
   were proposed in. Its real labels were kept when the roles came from null or
   local mode.
 * A blank label held by one row no longer stops a conditional clone.
-* `audit_mask()` grades small blocks alike whether each has its own label or
-  they are numbered within a site. A conditional clone that follows its blocks
-  closely passed as low in the second case.
+* `audit_mask()` counts the plots of each block when blocks are numbered within
+  a site, as rep 1 to 4. A conditional clone that followed such small blocks
+  closely was graded low.
 * A numeric key named in `links` may sit in a table of fewer than five rows,
   such as a list of paddocks. The call was refused.
 * Text in braces in a column, table or label name was run as R code when a
