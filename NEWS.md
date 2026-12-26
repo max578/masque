@@ -74,8 +74,8 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` counts the plots of each block when blocks are numbered within
   a site, as rep 1 to 4. A conditional clone that followed such small blocks
   closely was graded low.
-* A numeric key named in `links` may sit in a table of fewer than five rows,
-  such as a list of paddocks. The call was refused.
+* A numeric key named in `links` may sit in a table of fewer than five rows.
+  The call was refused.
 * Text in braces in a column, table or label name was run as R code when a
   result, a control spec or a plan was printed, a plan read from a file
   included. It is now printed as it is.
