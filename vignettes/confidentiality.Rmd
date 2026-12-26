@@ -49,7 +49,7 @@ the *synthetic* crosses the trust boundary:
 | Synthetic + recipe | Original raw values | Nothing: together they undo every alias |
 | Recipe only | Original raw values | The row values, which the recipe does not hold. It does hold the real labels, the original column names, the seed or key, and each numeric column's exact range |
 | Synthetic + external side information | Identity of treatments / sites | Where labels are aliased or coded, the vocabulary and its order. A preserved design footprint or a `keep` column is recognisable, level frequencies are unchanged, and side information can often match them |
-| Conditional clone (`conditional = TRUE`) | Outcome mean of a treatment or design level | Nothing: the clone reproduces the outcome mean of each treatment, block and environment level. A level with only a few plots reveals close to its real mean; a design level with fewer than three observed values of the outcome is pooled with the other such levels first, or gets no mean of its own, and so is a treatment level with one |
+| Conditional clone (`conditional = TRUE`) | Outcome mean of a treatment or design level | Nothing: the clone reproduces the outcome mean of each treatment, block and environment level. A level with only a few plots reveals close to its real mean; in collaborate mode, a design level with fewer than three observed values of the outcome is pooled with the other such levels first, or gets no mean of its own, and so is a treatment level with one. A local clone does not have that limit |
 
 `masque` keeps enough structure for a pipeline to run unchanged. Three
 modes set the balance between privacy and fidelity. Every translation is
@@ -780,6 +780,12 @@ shares no value with the others, holds the key in another type, or draws it as
 noise. `mask_set()` then warns, because its codes will not join. A numeric
 outcome or covariate that is simulated is not linked, so name a numeric key in
 `links` if the tables are to join on it.
+
+A categorical covariate is not linked either in the default and collaborate
+modes, even when two tables hold the same labels. One code per label would show
+which rows share a value, such as a clinical grade. That is why the example
+confirms `gen` as the treatment first. If you name a covariate in `links`, its
+codes keep that pattern and `audit_mask()` grades it medium.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one

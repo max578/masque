@@ -42,15 +42,23 @@ clone made with 0.18.0 or earlier, make a new one.
   simulates. In collaborate and local mode, two tables with a yield in common
   had their yields turned into text codes. A numeric key that is proposed as a
   covariate is no longer linked either: name it in `links` to join on it.
+* In null and collaborate mode, `mask_set()` no longer links a categorical
+  covariate, unless you name it in `links`. A collaborate set coded such a
+  column in place whenever two tables had a value in common, so a clinical
+  grade kept its real pattern over the rows. A genotype column called `gen`
+  joins the tables once you confirm it as the treatment. `audit_mask()` grades
+  a covariate named in `links` as medium.
+* With `alias_names`, the codes in a column start with the alias of its name,
+  as in `col_002_L001`. They started with the real name.
 * A `links` name that cannot be linked, and an unknown key in a `coords`
   entry, now stop the call.
 * Clones with two or more scrambled numeric columns change under the same
   seed, because of the copula fix below.
-
-* In a conditional clone, a block, site or other design level with fewer than
-  three observed values of a column no longer passes its own mean to the
-  clone, and neither does a treatment level with one. The rule counted rows
-  before, so the only yield measured at a site could be read from the clone.
+* In a conditional clone made in collaborate mode, a block, site or other
+  design level with fewer than three observed values of a column no longer
+  passes its own mean to the clone, and neither does a treatment level with
+  one. The rule counted rows before, so the only yield measured at a site could
+  be read from the clone. A local clone can still hold such a value.
   `audit_mask()` counts observed values too.
 
 ## Bug fixes
@@ -63,6 +71,11 @@ clone made with 0.18.0 or earlier, make a new one.
   were proposed in. Its real labels were kept when the roles came from null or
   local mode.
 * A blank label held by one row no longer stops a conditional clone.
+* `audit_mask()` grades small blocks alike whether each has its own label or
+  they are numbered within a site. A conditional clone that follows its blocks
+  closely passed as low in the second case.
+* A numeric key named in `links` may sit in a table of fewer than five rows,
+  such as a list of paddocks. The call was refused.
 * Text in braces in a column, table or label name was run as R code when a
   result, a control spec or a plan was printed, a plan read from a file
   included. It is now printed as it is.
