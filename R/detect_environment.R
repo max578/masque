@@ -652,7 +652,7 @@ GROUP_MAX_SHARED_FRACTION <- 0.05
     return(NULL)
   }
   out <- roles[roles$col %in% cols, , drop = FALSE]
-  for (attribute in c("design", "proposed_actions")) {
+  for (attribute in c("design", "detected_roles", "proposed_actions")) {
     attr(out, attribute) <- NULL
   }
   out

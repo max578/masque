@@ -420,3 +420,66 @@ test_that("a number coded in one table and simulated in another is named", {
   expect_length(recipe(m)@links, 0L)
   expect_type(synthetic(m)$b$rate, "integer")
 })
+
+test_that("roles from another mode are resolved before the tables are linked", {
+  tabs <- list(
+    plots = data.frame(
+      site = rep(link_sites, each = 8L),
+      soil = rep(c("clay", "loam", "sand"), length.out = 96L),
+      yield = round(5 + sin(seq_len(96L) * 1.7), 2)
+    ),
+    sites = data.frame(
+      site = link_sites, soil = rep(c("clay", "loam", "sand"), 4L),
+      rain = 300 + 17 * seq_along(link_sites)
+    )
+  )
+  for (from in c("local", "collaborate")) {
+    r <- lapply(tabs, propose_roles, mode = from, detect = FALSE)
+    m <- suppressMessages(
+      mask_set(tabs, roles = r, mode = "null", seed = NULL, quiet = TRUE)
+    )
+    s <- synthetic(m)
+    code <- s$sites$site[match(tabs$plots$site, tabs$sites$site)]
+    expect_identical(as.character(s$plots$site), as.character(code), label = from)
+    # `soil` is a covariate: drawn as noise, never coded in place.
+    links <- vapply(recipe(m)@links, `[[`, "", "name")
+    expect_identical(unname(links), "site", label = from)
+  }
+})
+
+test_that("an action left NA takes its default before the tables are linked", {
+  tabs <- list(
+    a = data.frame(site = rep(link_sites, 4L), y = round(sin(1:48), 3)),
+    b = data.frame(site = link_sites, z = 50 + 3 * seq_along(link_sites))
+  )
+  r <- lapply(tabs, propose_roles, mode = "local", detect = FALSE)
+  r <- lapply(r, function(x) {
+    x$action[x$col == "site"] <- NA_character_
+    x
+  })
+  m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE)
+  expect_length(recipe(m)@links, 0L)
+  expect_identical(as.character(synthetic(m)$a$site), tabs$a$site)
+})
+
+test_that("a warning about supplied roles is given once per table", {
+  tabs <- list(
+    a = data.frame(site = rep(link_sites, 4L), y = round(sin(1:48), 3)),
+    b = data.frame(site = link_sites, z = 50 + 3 * seq_along(link_sites))
+  )
+  r <- lapply(tabs, function(x) {
+    x <- propose_roles(x, mode = "local", detect = FALSE)
+    attr(x, "proposed_actions") <- NULL
+    x
+  })
+  n <- 0L
+  withCallingHandlers(
+    mask_set(tabs, roles = r, mode = "null", seed = 1L, quiet = TRUE,
+             allow_kept_outcome = TRUE),
+    masque_roles_mode_mismatch = function(w) {
+      n <<- n + 1L
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_identical(n, 2L)
+})

@@ -67,7 +67,10 @@ hand-built table): its actions are taken as-is.
 A table proposed for one mode and validated for another is re-resolved:
 each action still on its proposed default takes the new mode's default,
 an edited action is kept, and the changes are listed in a message. A column
-dropped because its name suggests personal data stays dropped.
+dropped because its name suggests personal data stays dropped. A role that
+only \code{\link[=detect_design]{detect_design()}} suggested, and that \code{\link[=set_role]{set_role()}} has not confirmed,
+follows the rules of the new mode when that is null or collaborate; see
+\code{\link[=propose_roles]{propose_roles()}}.
 Moving from \code{"null"} or \code{"collaborate"} to \code{"local"} also warns with
 \code{masque_mode_downgrade}.
 }

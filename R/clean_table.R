@@ -330,7 +330,7 @@ trimws_keep_class <- function(x) {
 }
 
 # Remap a roles table's `col` column through a name map (original ->
-# clean). Preserves all attributes (mode, proposed_actions, design).
+# clean), and the attributes that name columns with it. Preserves the others.
 .remap_roles_cols <- function(roles, name_map) {
   if (!length(name_map) || !("col" %in% names(roles))) {
     return(roles)
@@ -347,6 +347,13 @@ trimws_keep_class <- function(x) {
     nm[o] <- unname(name_map)[h[o]]
     names(pa) <- nm
     attr(roles, "proposed_actions") <- pa
+  }
+  detected <- attr(roles, "detected_roles")
+  if (!is.null(detected)) {
+    h <- match(detected$col, names(name_map))
+    o <- !is.na(h)
+    detected$col[o] <- unname(name_map)[h[o]]
+    attr(roles, "detected_roles") <- detected
   }
   roles
 }

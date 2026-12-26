@@ -44,7 +44,10 @@
 #' A table proposed for one mode and validated for another is re-resolved:
 #' each action still on its proposed default takes the new mode's default,
 #' an edited action is kept, and the changes are listed in a message. A column
-#' dropped because its name suggests personal data stays dropped.
+#' dropped because its name suggests personal data stays dropped. A role that
+#' only [detect_design()] suggested, and that [set_role()] has not confirmed,
+#' follows the rules of the new mode when that is null or collaborate; see
+#' [propose_roles()].
 #' Moving from `"null"` or `"collaborate"` to `"local"` also warns with
 #' `masque_mode_downgrade`.
 #'
@@ -259,8 +262,15 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
     return(roles)
   }
 
+  before <- roles$action
+  detected <- NULL
+  if (.shareable_mode(mode)) {
+    detected <- .open_detected(roles)
+    roles <- .undo_detected(roles, detected)
+    pa <- attr(roles, "proposed_actions")
+  }
+
   personal <- (roles$pii_suspected %||% .is_pii_name(roles$col)) %in% TRUE
-  changed <- character(0L)
   for (i in seq_len(nrow(roles))) {
     col_i <- roles$col[i]
     if (!(col_i %in% names(pa))) next
@@ -269,18 +279,19 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
     if (roles$action[i] == "drop" && personal[i]) next
     kind_i <- if ("kind" %in% names(roles)) roles$kind[i] else "other"
     new_a <- .default_action(roles$role[i], kind_i, mode)
-    if (!identical(new_a, roles$action[i])) {
-      changed <- c(
-        changed,
-        sprintf("%s: %s -> %s", col_i, roles$action[i], new_a)
-      )
-      roles$action[i] <- new_a
-    }
+    roles$action[i] <- new_a
     pa[[col_i]] <- new_a
   }
   attr(roles, "proposed_actions") <- pa
   attr(roles, "mode") <- mode
+  if (NROW(detected)) {
+    roles <- .redo_detected(roles, detected, mode, proposed_mode)
+  }
 
+  moved <- which(before != roles$action)
+  changed <- sprintf(
+    "%s: %s -> %s", roles$col[moved], before[moved], roles$action[moved]
+  )
   if (length(changed)) {
     names(changed) <- rep("*", length(changed))
     cli::cli_inform(c(
@@ -291,5 +302,52 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
       .cli_literal(changed)
     ))
   }
+  roles
+}
+
+# The recorded recommendations for columns that still hold what the proposal
+# gave them. A role or action edited since is the owner's.
+.open_detected <- function(roles) {
+  detected <- attr(roles, "detected_roles")
+  if (is.null(detected)) {
+    return(NULL)
+  }
+  pa <- attr(roles, "proposed_actions")
+  i <- match(detected$col, roles$col)
+  open <- roles$role[i] == detected$now_role &
+    roles$action[i] == unname(pa[detected$col])
+  detected[open %in% TRUE, , drop = FALSE]
+}
+
+# Those columns as proposed from their names alone.
+.undo_detected <- function(roles, detected) {
+  if (!NROW(detected)) {
+    return(roles)
+  }
+  i <- match(detected$col, roles$col)
+  pa <- attr(roles, "proposed_actions")
+  pa[detected$col] <- detected$was_action
+  roles$role[i] <- detected$was_role
+  roles$action[i] <- detected$was_action
+  if ("notes" %in% names(roles)) roles$notes[i] <- detected$was_notes
+  attr(roles, "proposed_actions") <- pa
+  roles
+}
+
+# The recommendations applied under the rules of `mode`. A proposal made in null
+# or collaborate mode has given its warnings already.
+.redo_detected <- function(roles, detected, mode, proposed_mode) {
+  if (!"notes" %in% names(roles)) roles$notes <- ""
+  roles <- withCallingHandlers(
+    .overlay_recommended_roles(roles, detected, mode),
+    masque_detected_role_not_applied = function(w) {
+      if (.shareable_mode(proposed_mode)) invokeRestart("muffleWarning")
+    }
+  )
+  if (!.shareable_mode(proposed_mode)) {
+    .warn_environment_disclosure(roles, detected, mode)
+  }
+  detected$now_role <- roles$role[match(detected$col, roles$col)]
+  attr(roles, "detected_roles") <- detected
   roles
 }

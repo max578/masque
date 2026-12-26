@@ -315,7 +315,7 @@ masque <- function(input,
     return(.masque_edit_console(roles))
   }
   # Preserve the provenance attributes utils::edit() drops.
-  for (a in c("mode", "proposed_actions", "design")) {
+  for (a in .ROLES_PROVENANCE) {
     if (is.null(attr(edited, a))) attr(edited, a) <- attr(roles, a)
   }
   data.table::as.data.table(edited)

@@ -498,6 +498,7 @@ mask <- function(df,
     df <- .as_owned_dt(df)
   }
   name_map <- .cleaning$name_map
+  given_cols <- roles$col
   roles <- .align_roles_cols(roles, name_map, names(df))
   cleaning_rec <- if (length(name_map) || length(.cleaning$level_fixes) ||
     .near_dup_count(.cleaning) > 0L) {
@@ -513,6 +514,14 @@ mask <- function(df,
     roles_validate(roles, df, mode = mode),
     masque_mode_downgrade = function(w) {
       if (isTRUE(quiet)) invokeRestart("muffleWarning")
+    },
+    masque_detected_role_not_applied = function(w) {
+      # The printed call has to name the column as the owner's table does.
+      cols <- given_cols[match(w$cols, roles$col)]
+      if (!identical(cols, w$cols)) {
+        .warn_detected_not_applied(cols, w$suggested, mode)
+        invokeRestart("muffleWarning")
+      }
     }
   )
   roles <- roles[match(names(df), roles$col), , drop = FALSE]

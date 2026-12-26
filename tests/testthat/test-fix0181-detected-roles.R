@@ -254,3 +254,118 @@ test_that("a set gives one warning, whose calls run as pasted", {
     }
   }
 })
+
+test_that("a role applied by detection in local mode is confirmed elsewhere", {
+  for (d in list(clinic_table(), group_table())) {
+    col <- intersect(c("sex", "dose_mg"), names(d))
+    local <- proposal(d, "local")$roles
+    for (md in c("null", "collaborate")) {
+      direct <- proposal(d, md)
+      res <- caught(suppressMessages(roles_validate(local, d, mode = md)))
+      where <- paste(col, md)
+      expect_length(res$warnings, 1L)
+      expect_true(col %in% res$warnings[[1L]]$cols, label = where)
+      got <- as.data.frame(res$value)
+      want <- as.data.frame(direct$roles)
+      expect_identical(got[c("col", "role", "action")],
+                       want[c("col", "role", "action")], label = where)
+      m <- caught(suppressMessages(suppressWarnings(
+        mask(d, local, mode = md, seed = 1L, quiet = TRUE),
+        classes = "masque_noise_small_sample"
+      )))
+      expect_length(m$warnings, 1L)
+      expect_false(one_to_one(d[[col]], synthetic(m$value)[[col]]), label = where)
+    }
+  }
+})
+
+test_that("a detected role the owner has set is not taken back", {
+  d <- clinic_table()
+  local <- proposal(d, "local")$roles
+  set <- set_role(local, "sex", role = "treatment")
+  pinned <- set_role(local, "sex", action = "alias")
+  edited <- local
+  edited$role[edited$col == "sex"] <- "outcome"
+  for (md in c("null", "collaborate")) {
+    for (r in list(set, pinned)) {
+      res <- caught(suppressMessages(roles_validate(r, d, mode = md)))
+      expect_length(res$warnings, 0L)
+      expect_identical(role_of(res$value, "sex"), "treatment/alias", label = md)
+    }
+  }
+  res <- caught(suppressMessages(roles_validate(edited, d, mode = "null")))
+  expect_match(role_of(res$value, "sex"), "^outcome/")
+})
+
+test_that("a role held back in null mode stays held back in local mode", {
+  d <- clinic_table()
+  null <- proposal(d, "null")$roles
+  res <- caught(suppressMessages(suppressWarnings(
+    roles_validate(null, d, mode = "local"), classes = "masque_mode_downgrade"
+  )))
+  expect_length(res$warnings, 0L)
+  expect_match(role_of(res$value, "sex"), "^covariate/")
+})
+
+test_that("a detected environment is coded, whatever mode proposed it", {
+  d <- expand.grid(
+    gen = sprintf("G%02d", 1:8), rep = 1:3,
+    env = c("Roseworthy", "Minnipa", "Loxton"), stringsAsFactors = FALSE
+  )
+  d$yield <- round(4 + sin(seq_len(nrow(d)) * 1.3), 2)
+  want <- role_of(proposal(d, "collaborate")$roles, "env")
+  expect_identical(want, "design/alias")
+  for (from in c("null", "local")) {
+    r <- proposal(d, from)$roles
+    res <- caught(suppressMessages(roles_validate(r, d, mode = "collaborate")))
+    expect_identical(role_of(res$value, "env"), want, label = from)
+  }
+})
+
+test_that("a numeric environment from local roles is warned about", {
+  d <- expand.grid(
+    gen = sprintf("G%02d", 1:8), rep = 1:3, year = 2019:2021,
+    stringsAsFactors = FALSE
+  )
+  d$yield <- round(4 + sin(seq_len(nrow(d)) * 1.3), 2)
+  expect_warning(
+    quiet_detection(propose_roles(d, mode = "collaborate")),
+    class = "masque_environment_disclosure"
+  )
+  r <- proposal(d, "local")$roles
+  expect_warning(
+    caught(suppressMessages(roles_validate(r, d, mode = "collaborate"))),
+    class = "masque_environment_disclosure"
+  )
+})
+
+test_that("a set given local roles names each table, by the owner's names", {
+  for (nm in c("gen", "gen line")) {
+    input <- line_set(nm)
+    roles <- caught(lapply(input, propose_roles, mode = "local"))$value
+    res <- caught(suppressMessages(
+      mask_set(input, roles = roles, mode = "null", seed = 1L, quiet = TRUE)
+    ))
+    expect_length(res$warnings, 1L)
+    w <- res$warnings[[1L]]
+    expect_identical(w$tables, names(input)[1:3])
+    expect_identical(w$cols, rep(nm, 3L))
+    lines <- strsplit(cli::ansi_strip(conditionMessage(w)), "\n")[[1L]]
+    at <- grep("^  roles", lines)
+    expect_length(at, 3L)
+    env <- list2env(list(roles = roles))
+    eval(parse(text = lines[at]), env)
+    again <- caught(suppressMessages(
+      mask_set(input, roles = env$roles, mode = "null", seed = 1L, quiet = TRUE)
+    ))
+    expect_length(again$warnings, 0L)
+    expect_length(recipe(again$value)@links, 1L)
+
+    # One table: the call names the column as the owner's roles table does.
+    one <- caught(suppressMessages(
+      mask(input[[1L]], roles[[1L]], mode = "null", seed = 1L, quiet = TRUE)
+    ))
+    expect_length(one$warnings, 1L)
+    expect_identical(one$warnings[[1L]]$cols, nm)
+  }
+})

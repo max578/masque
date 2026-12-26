@@ -116,7 +116,10 @@
 #' `masque_detected_role_not_applied` warning gives the [set_role()] call that
 #' applies it. [mask_set()] and [masque()] give one such warning for a whole
 #' set, with the calls for each table. A genotype column called `gen` is a common case: confirm it with
-#' `set_role(roles, "gen", role = "treatment")`, or its values are redrawn.
+#' `set_role(roles, "gen", role = "treatment")`, or its values are redrawn. The
+#' same holds when a table proposed in local mode is used in another mode. There,
+#' confirm the role with [set_role()] too: writing the same role into
+#' `roles$role` leaves the table as it was proposed.
 #'
 #' For a column without a treatment-pattern name, a treatment hint from the
 #' design rules is applied only when the column is crossed with a design
@@ -196,10 +199,13 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   # Need at least 2 rows for detection to be meaningful.
   if (isTRUE(detect) && nrow(df) >= 2L) {
     ds <- detect_design(df, roles = roles)
-    if (nrow(ds@recommended_roles) > 0L) {
-      roles <- .overlay_recommended_roles(roles, ds@recommended_roles, mode)
+    rec <- ds@recommended_roles
+    if (nrow(rec) > 0L) {
+      by_name <- roles
+      roles <- .overlay_recommended_roles(roles, rec, mode)
+      attr(roles, "detected_roles") <- .detected_record(rec, by_name, roles)
     }
-    .warn_environment_disclosure(roles, ds, mode)
+    .warn_environment_disclosure(roles, rec, mode)
     attr(roles, "design") <- ds
   }
   .note_grain(roles, df, mode)
@@ -219,6 +225,20 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
                     value = paste(roles$notes[idx], hint))
   }
   roles
+}
+
+# The confident recommendations beside each column's proposal before and after
+# them, so that roles_validate() can apply them under another mode's rules.
+.detected_record <- function(rec, before, after) {
+  rec <- as.data.frame(rec)
+  auto <- rec$auto_apply %||% rep(TRUE, nrow(rec))
+  rec <- rec[auto %in% TRUE & rec$col %in% before$col, , drop = FALSE]
+  i <- match(rec$col, before$col)
+  rec$was_role <- before$role[i]
+  rec$was_action <- before$action[i]
+  rec$was_notes <- before$notes[i]
+  rec$now_role <- after$role[match(rec$col, after$col)]
+  rec
 }
 
 # Apply detect_design()'s recommended roles: set the role, re-resolve its
@@ -314,28 +334,61 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
 # Proposed roles for each table of a set, with one warning for the whole set.
 # Columns are named there as in the source, before `name_maps` repaired them.
 .propose_set_roles <- function(tables, name_maps, mode, detect = TRUE) {
+  .roles_per_table(
+    names(tables), mode,
+    roles_of = function(nm) {
+      propose_roles(tables[[nm]], mode = mode, detect = detect)
+    },
+    source_names = function(nm, cols) {
+      i <- match(cols, name_maps[[nm]])
+      ifelse(is.na(i), cols, names(name_maps[[nm]])[i])
+    }
+  )
+}
+
+# The owner's roles tables of a set, validated for `mode` with one warning for
+# the whole set. `aligned` holds them under the repaired column names.
+.validate_set_roles <- function(roles, aligned, tables, mode) {
+  .roles_per_table(
+    names(tables), mode,
+    roles_of = function(nm) {
+      roles_validate(aligned[[nm]], tables[[nm]], mode = mode)
+    },
+    source_names = function(nm, cols) {
+      roles[[nm]]$col[match(cols, aligned[[nm]]$col)]
+    },
+    supplied = TRUE
+  )
+}
+
+.roles_per_table <- function(table_names, mode, roles_of, source_names,
+                             supplied = FALSE) {
   held <- list()
-  roles <- lapply(stats::setNames(nm = names(tables)), function(nm) {
+  roles <- lapply(stats::setNames(nm = table_names), function(nm) {
     withCallingHandlers(
-      propose_roles(tables[[nm]], mode = mode, detect = detect),
+      roles_of(nm),
       masque_detected_role_not_applied = function(w) {
-        i <- match(w$cols, name_maps[[nm]])
-        cols <- ifelse(is.na(i), w$cols, names(name_maps[[nm]])[i])
-        held[[nm]] <<- data.frame(table = nm, col = cols, suggested = w$suggested)
+        held[[nm]] <<- data.frame(
+          table = nm, col = source_names(nm, w$cols), suggested = w$suggested
+        )
         invokeRestart("muffleWarning")
       }
     )
   })
   if (length(held)) {
     held <- do.call(rbind, held)
-    .warn_detected_not_applied(held$col, held$suggested, mode, held$table)
+    .warn_detected_not_applied(
+      held$col, held$suggested, mode, held$table, supplied
+    )
   }
   roles
 }
 
 # Warn that detected roles were left unapplied, with the call applying each.
-# `tables` gives the table of each column when the call masks a set.
-.warn_detected_not_applied <- function(cols, suggested, mode, tables = NULL) {
+# `tables` gives the table of each column when the call masks a set, and
+# `supplied` says that the owner has the roles tables of the set already.
+.warn_detected_not_applied <- function(cols, suggested, mode, tables = NULL,
+                                       supplied = FALSE) {
   in_set <- !is.null(tables)
   target <- if (in_set) {
     sprintf("roles[[%s]]", encodeString(tables, quote = "\""))
@@ -348,7 +401,9 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   )
   lines <- if (in_set) {
     c(
-      sprintf("roles <- lapply(read_set(input), propose_roles, mode = \"%s\")", mode),
+      if (!supplied) {
+        sprintf("roles <- lapply(read_set(input), propose_roles, mode = \"%s\")", mode)
+      },
       paste(target, "<-", calls)
     )
   } else {
@@ -381,11 +436,10 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   ))
 }
 
-.warn_environment_disclosure <- function(roles, ds, mode) {
-  if (!.shareable_mode(mode) || nrow(ds@recommended_roles) == 0L) {
+.warn_environment_disclosure <- function(roles, rec, mode) {
+  if (!.shareable_mode(mode) || nrow(rec) == 0L) {
     return(invisible(NULL))
   }
-  rec <- ds@recommended_roles
   required <- c("col", "source", "auto_apply", "action_collaborate")
   if (!all(required %in% names(rec))) {
     return(invisible(NULL))

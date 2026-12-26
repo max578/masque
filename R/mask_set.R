@@ -218,11 +218,13 @@ mask_set <- function(input,
     roles <- .propose_set_roles(tables, lapply(cleaning, `[[`, "name_map"), mode)
   } else {
     .check_roles_list(roles, tables)
-    for (nm in table_names) {
-      roles[[nm]] <- .align_roles_cols(
+    aligned <- lapply(stats::setNames(nm = table_names), function(nm) {
+      .align_roles_cols(
         roles[[nm]], cleaning[[nm]]$name_map, names(tables[[nm]])
       )
-    }
+    })
+    # Links follow the actions, so these are settled for `mode` first.
+    roles <- .validate_set_roles(roles, aligned, tables, mode)
   }
 
   # Link detection -> shared alias maps. `.build_shared_maps()` fills each
@@ -253,7 +255,8 @@ mask_set <- function(input,
 
   for (nm in table_names) {
     aln <- .table_alias_names(alias_names, names(tables[[nm]]), linked_cols)
-    m <- mask(
+    # mask() validates the roles again; what that says has been said above.
+    m <- suppressWarnings(mask(
       conformed[[nm]] %||% tables[[nm]],
       roles = roles[[nm]],
       mode = mode,
@@ -266,7 +269,7 @@ mask_set <- function(input,
       noise = noise,
       .shared_maps = shared_by_table[[nm]],
       .cleaning = cleaning[[nm]]
-    )
+    ), classes = c("masque_all_keep", "masque_roles_mode_mismatch"))
     synth_tables[[nm]] <- synthetic(m)
     recipes[[nm]] <- .record_links_retained(
       recipe(m), names(shared_by_table[[nm]])

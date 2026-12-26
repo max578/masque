@@ -20,8 +20,7 @@ make_factorial_fixture <- function(reps = 6, seed = 0) {
   )
   r <- propose_roles(df, mode = "local")
   r$role[r$col == "yield"] <- "outcome"
-  r$role[r$col == "variety"] <- "treatment"
-  r$role[r$col == "nitrogen"] <- "treatment"
+  r <- set_role(r, c("variety", "nitrogen"), role = "treatment")
   list(df = df, roles = r)
 }
 

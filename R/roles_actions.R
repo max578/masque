@@ -71,6 +71,12 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
   mode <- attr(roles, "mode") %||% "null"
   pa <- attr(roles, "proposed_actions")
   idx <- match(cols, roles$col)
+  # The owner has decided these columns, so detection no longer applies to them.
+  detected <- attr(roles, "detected_roles")
+  if (!is.null(detected)) {
+    attr(roles, "detected_roles") <-
+      detected[!detected$col %in% cols, , drop = FALSE]
+  }
   if (!is.null(role)) {
     roles$role[idx] <- role
   }
@@ -122,10 +128,13 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
   )
 }
 
-# Strip the provenance attributes ("design", "proposed_actions", "mode")
-# before a roles table is stored on a recipe; the design object can be large.
+# The attributes that say how a roles table was proposed.
+.ROLES_PROVENANCE <- c("design", "detected_roles", "proposed_actions", "mode")
+
+# Strip them before a roles table is stored on a recipe; the design object can
+# be large.
 .strip_roles_provenance <- function(roles) {
-  for (a in c("design", "proposed_actions", "mode")) {
+  for (a in .ROLES_PROVENANCE) {
     attr(roles, a) <- NULL
   }
   roles

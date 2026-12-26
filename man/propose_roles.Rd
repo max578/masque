@@ -144,7 +144,10 @@ rows, in the clone. The column's note names the suggestion, and a
 \code{masque_detected_role_not_applied} warning gives the \code{\link[=set_role]{set_role()}} call that
 applies it. \code{\link[=mask_set]{mask_set()}} and \code{\link[=masque]{masque()}} give one such warning for a whole
 set, with the calls for each table. A genotype column called \code{gen} is a common case: confirm it with
-\code{set_role(roles, "gen", role = "treatment")}, or its values are redrawn.
+\code{set_role(roles, "gen", role = "treatment")}, or its values are redrawn. The
+same holds when a table proposed in local mode is used in another mode. There,
+confirm the role with \code{\link[=set_role]{set_role()}} too: writing the same role into
+\code{roles$role} leaves the table as it was proposed.
 
 For a column without a treatment-pattern name, a treatment hint from the
 design rules is applied only when the column is crossed with a design
