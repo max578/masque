@@ -157,8 +157,9 @@
 
 # Internal: synthesise one grain group on its unit table and broadcast each
 # unit's value to its non-missing rows; returns the columns and level maps.
+# `code_name` gives the name a column's codes start with.
 .synthesise_grain_group <- function(df, group, roles, jitter,
-                                    noise = "summary") {
+                                    noise = "summary", code_name = identity) {
   cols <- group$cols
   row_unit <- .unit_id(df, group$unit)
   n_units <- max(row_unit)
@@ -179,7 +180,7 @@
   # reads the unit values, since each unit's value is one summary input.
   for (cl in cols[action == "noise"]) {
     res <- .noise_column(ut[[cl]], noise,
-      prefix = paste0(cl, "_L"), name = cl,
+      prefix = paste0(code_name(cl), "_L"), name = cl,
       what = c("observed unit", "observed units")
     )
     new_unit[[cl]] <- res$x
@@ -218,7 +219,7 @@
     }
     x[obs] <- new_unit[[cl]][row_unit[obs]]
     if (identical(action[match(cl, cols)], "alias")) {
-      res <- alias_levels(x, prefix = paste0(cl, "_L"))
+      res <- alias_levels(x, prefix = paste0(code_name(cl), "_L"))
       x <- res$x
       maps[[cl]] <- res$map
     }

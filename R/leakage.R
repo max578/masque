@@ -144,7 +144,7 @@
       two_valued = two_valued || by_excess,
       allow_kept_outcome = allow_kept_outcome,
       row_grain = Filter(function(g) col %in% g$cols, row_grain),
-      value_set = value_set
+      value_set = value_set, linked = col %in% linked
     )
     tracked <- c(row_track$within, row_track$all)
     if (isTRUE(abs(row_track$within) >= .AUDIT_THRESHOLDS$row_cor_within_medium) ||
@@ -235,6 +235,18 @@
     small_rows <- small_rows | (size >= bottom & size <= top)
     if (stats::median(size[observed]) > top) {
       large <- c(large, list(df[[cl]]))
+    }
+  }
+  # A pair, as rep within site, is a term of its own: its cells can be small
+  # when neither column's levels are.
+  for (term in shifted[grepl(":", shifted, fixed = TRUE)]) {
+    parts <- strsplit(term, ":", fixed = TRUE)[[1L]]
+    if (!all(parts %in% names(df))) next
+    size <- level_size(parts)
+    small_rows <- small_rows |
+      (size >= 3L & size <= .AUDIT_THRESHOLDS$row_cell_small)
+    if (stats::median(size[observed]) > .AUDIT_THRESHOLDS$row_cell_small) {
+      large <- c(large, list(.shift_term(df, term)))
     }
   }
   if (length(used) >= 2L) {
@@ -757,6 +769,12 @@
     return("medium")
   }
 
+  # 5c. A covariate or outcome coded in place because `links` names it keeps its
+  #     pattern over the rows: MEDIUM, since the owner asked for it.
+  if (collab && in_synth && isTRUE(linked) && role %in% c("covariate", "outcome")) {
+    return("medium")
+  }
+
   # 6. Non-design column kept as-is in collaborate mode: MEDIUM. Design
   #    columns are exempt, since keeping them is the point of the package.
   if (collab && !is.na(action) && action == "keep" && role != "design" &&
@@ -771,7 +789,7 @@
                          leakage_class, exact_match_pct, freq_min,
                          coarsened = FALSE, same = NULL, two_valued = FALSE,
                          allow_kept_outcome = FALSE, row_grain = list(),
-                         value_set = NULL) {
+                         value_set = NULL, linked = FALSE) {
   collab <- .shareable_mode(mode)
   bits <- character()
   if (pii && !isTRUE(coarsened)) bits <- c(bits, "PII-pattern column name")
@@ -779,6 +797,9 @@
     bits <- c(bits, "coordinate coarsened in place by the geomask")
   }
   if (alias_status == "aliased") bits <- c(bits, "levels aliased")
+  if (isTRUE(linked) && collab && role %in% c("covariate", "outcome")) {
+    bits <- c(bits, "linked: its codes keep its pattern over the rows")
+  }
   if (alias_status == "permuted") {
     bits <- c(bits, "labels permuted; vocabulary visible")
   }

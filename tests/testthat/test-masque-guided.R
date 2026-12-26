@@ -92,9 +92,9 @@ test_that("masque() result round-trips like the lower-level verbs", {
       stringsAsFactors = FALSE
     )
   )
-  m <- quiet_detection(
-    masque(tabs, mode = "collaborate", seed = 1, ask = FALSE, quiet = TRUE)
-  )
+  roles <- quiet_detection(lapply(tabs, propose_roles, mode = "collaborate"))
+  roles <- lapply(roles, set_role, "gen", role = "treatment")
+  m <- masque(tabs, roles = roles, seed = 1, ask = FALSE, quiet = TRUE)
   back <- unmask(synthetic(m), recipe(m))
   expect_equal(as.character(back$trials$gen), tabs$trials$gen)
 })

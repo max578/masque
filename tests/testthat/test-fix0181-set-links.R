@@ -483,3 +483,118 @@ test_that("a warning about supplied roles is given once per table", {
   )
   expect_identical(n, 2L)
 })
+
+# Two trials with a soil class and a clinical grade in common, but no key.
+covariate_set <- function() {
+  classes <- c("clay", "loam", "sand")
+  withr::with_seed(5, list(
+    a = data.frame(
+      soil = sample(classes, 120L, TRUE), wet = sample(c(TRUE, FALSE), 120L, TRUE),
+      y = round(stats::rnorm(120L, 5), 2)
+    ),
+    b = data.frame(
+      soil = sample(classes, 90L, TRUE), wet = sample(c(TRUE, FALSE), 90L, TRUE),
+      z = round(stats::rnorm(90L, 5), 2)
+    )
+  ))
+}
+
+# Whether two columns split the rows into the same groups.
+same_groups <- function(x, y) {
+  x <- as.character(x)
+  y <- as.character(y)
+  identical(match(x, unique(x)), match(y, unique(y)))
+}
+
+test_that("a shared categorical covariate is redrawn, not coded in place", {
+  tabs <- covariate_set()
+  for (mode in c("null", "collaborate")) {
+    for (action in c("alias", "scramble", "noise")) {
+      r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
+      r <- lapply(r, set_role, c("soil", "wet"), role = "covariate", action = action)
+      expect_no_warning(
+        m <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+        class = "masque_table_not_linked"
+      )
+      where <- paste(mode, action)
+      expect_length(recipe(m)@links, 0L)
+      for (nm in names(tabs)) {
+        expect_false(same_groups(synthetic(m)[[nm]]$soil, tabs[[nm]]$soil), label = where)
+        expect_false(same_groups(synthetic(m)[[nm]]$wet, tabs[[nm]]$wet), label = where)
+      }
+    }
+  }
+})
+
+test_that("an unconfirmed `gen` keeps no row pattern in a set", {
+  tabs <- list(
+    plots = data.frame(
+      site = rep(link_sites, each = 10L), gen = rep(paste0("g", 1:10), 12L),
+      y = round(sin(1:120), 3)
+    ),
+    lab = data.frame(gen = rep(paste0("g", 1:10), 3L), p = round(cos(1:30), 3))
+  )
+  for (mode in c("null", "collaborate")) {
+    m <- quiet_detection(
+      mask_set(tabs, mode = mode, seed = 1L, quiet = TRUE)
+    )
+    expect_identical(recipe(m)@recipes$plots@roles$role[2L], "covariate")
+    expect_false(same_groups(synthetic(m)$plots$gen, tabs$plots$gen), label = mode)
+    # Confirmed as the treatment, it is a key again.
+    r <- quiet_detection(lapply(tabs, propose_roles, mode = mode))
+    r <- lapply(r, set_role, "gen", role = "treatment")
+    k <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE)
+    expect_identical(vapply(recipe(k)@links, `[[`, "", "name"), "gen", label = mode)
+    expect_true(same_groups(synthetic(k)$plots$gen, tabs$plots$gen), label = mode)
+  }
+})
+
+test_that("a covariate named in `links` is coded, and the audit says so", {
+  tabs <- covariate_set()
+  r <- lapply(tabs, propose_roles, mode = "collaborate", detect = FALSE)
+  m <- mask_set(tabs, roles = r, links = "soil", seed = 1L, quiet = TRUE)
+  expect_true(same_groups(synthetic(m)$a$soil, tabs$a$soil))
+  expect_false(same_groups(synthetic(m)$a$wet, tabs$a$wet))
+  for (audit in list(m@audit$a, audit_mask(m, tabs, print = FALSE)$a)) {
+    soil <- audit[audit$col == "soil", ]
+    expect_identical(soil$leakage_class, "medium")
+    expect_match(soil$notes, "linked")
+    expect_identical(audit$leakage_class[audit$col == "wet"], "low")
+  }
+})
+
+test_that("a coded key beside a covariate of the same name is named", {
+  tabs <- linked_pair()
+  r <- lapply(tabs, propose_roles, mode = "collaborate", detect = FALSE)
+  r$plots <- set_role(r$plots, "site", role = "design", action = "alias")
+  r$sites <- set_role(r$sites, "site", role = "covariate", action = "scramble")
+  expect_warning(
+    m <- suppressWarnings(
+      mask_set(tabs, roles = r, seed = 1L, quiet = TRUE),
+      classes = "masque_high_leakage"
+    ),
+    "\"sites\".*redrawn", class = "masque_table_not_linked"
+  )
+  expect_length(recipe(m)@links, 0L)
+})
+
+test_that("a named numeric key may sit in a table of few rows", {
+  tabs <- list(
+    plots = data.frame(paddock = rep(1:4, 8L), y = round(sin(1:32), 3)),
+    paddocks = data.frame(paddock = 1:4, soil = c("clay", "loam", "sand", "silt"))
+  )
+  for (mode in c("null", "collaborate")) {
+    r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
+    r <- lapply(r, set_role, "paddock", role = "covariate")
+    r$paddocks <- set_role(r$paddocks, "soil", action = "drop")
+    m <- mask_set(tabs, roles = r, links = "paddock", seed = 1L, quiet = TRUE)
+    s <- synthetic(m)
+    expect_identical(as.character(s$plots$paddock),
+                     rep(as.character(s$paddocks$paddock), 8L), label = mode)
+    # Not named, it would be simulated from four values: still refused.
+    expect_error(
+      suppressWarnings(mask_set(tabs, roles = r, seed = 1L, quiet = TRUE)),
+      class = "masque_too_few_rows_refusal"
+    )
+  }
+})

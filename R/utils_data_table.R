@@ -12,8 +12,15 @@
 .COLUMN_ATTRIBUTES <- c("class", "levels", "tzone", "units")
 
 # A column with its class, levels, time zone and units and no other attribute.
+# The slots of an S4 column are attributes too, and part of its value.
 .bare_column <- function(x) {
   at <- attributes(x)
+  if (isS4(x)) {
+    for (a in setdiff(names(at), c(.COLUMN_ATTRIBUTES, methods::slotNames(x)))) {
+      attr(x, a) <- NULL
+    }
+    return(x)
+  }
   attributes(x) <- at[names(at) %in% .COLUMN_ATTRIBUTES]
   x
 }

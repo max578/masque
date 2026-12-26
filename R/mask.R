@@ -55,7 +55,8 @@
 #'     covariates `<col>_LNNN`, design labels `<col>_DNNN` (in place -
 #'     structure intact), ids `<col>_INNN` (in place - row linkage
 #'     intact), text values `<col>_TNNN`. A key [mask_set()] shares across
-#'     tables becomes `<col>_KNNN`. `NNN` has at least three digits.}
+#'     tables becomes `<col>_KNNN`. `NNN` has at least three digits, and
+#'     `<col>` is the alias of the name when `alias_names` hides it.}
 #'   \item{`drop`}{Column excluded from the synthetic, in every mode.}
 #'   \item{`noise`}{Outcome, covariate and date columns only. The column is
 #'     replaced by independent draws, row by row, that use nothing from its
@@ -555,7 +556,10 @@ mask <- function(df,
   }
   .refuse_integer64(df, roles)
   warnings_acc <- c(
-    warnings_acc, .check_row_floor(df, roles, mode, event_specs)
+    warnings_acc, .check_row_floor(
+      df, roles[!roles$col %in% names(.shared_maps), , drop = FALSE], mode,
+      event_specs
+    )
   )
 
   # Columns constant within a design unit are synthesised once per unit.
@@ -569,6 +573,12 @@ mask <- function(df,
   warnings_acc <- c(warnings_acc, grain_res$lines)
 
   opts <- mode_defaults(mode)
+
+  # Codes start with the name their column has in the clone.
+  column_name_map <- .build_column_name_map(
+    roles$col[roles$action != "drop" | roles$col %in% names(.shared_maps)],
+    alias_names
+  )
 
   # With nothing to condition on, a conditional clone uses the global copula.
   conditioning_cols <- .resolve_conditioning(conditional, roles)
@@ -590,7 +600,8 @@ mask <- function(df,
     .mask_orchestrate(
       df, roles, mode, opts, .shared_maps, conditional, conditioning_cols,
       ladder,
-      events = event_specs, grain = grain_res$groups, noise = noise
+      events = event_specs, grain = grain_res$groups, noise = noise,
+      column_name_map = column_name_map
     )
   )
   synth <- result$synth
@@ -739,7 +750,6 @@ mask <- function(df,
   }
 
   # Alias column names after the audit, which reads the real names.
-  column_name_map <- .build_column_name_map(names(synth), alias_names)
   if (!is.null(column_name_map)) {
     nm <- names(synth)
     hits <- nm %in% names(column_name_map)
@@ -899,7 +909,8 @@ mask <- function(df,
                               conditioning_cols = character(),
                               ladder = "hierarchy",
                               events = list(), grain = list(),
-                              noise = "summary") {
+                              noise = "summary", column_name_map = NULL) {
+  code_name <- function(col) column_name_map[[col]] %||% col
   synth <- df
   level_maps <- list()
   warnings <- character()
@@ -994,7 +1005,7 @@ mask <- function(df,
   for (j in noise_idx) {
     col <- roles$col[j]
     res <- .noise_column(df[[col]], noise,
-      prefix = paste0(col, "_L"), name = col
+      prefix = paste0(code_name(col), "_L"), name = col
     )
     synth[[col]] <- res$x
     if (!is.null(res$map)) level_maps[[col]] <- res$map
@@ -1051,7 +1062,7 @@ mask <- function(df,
   n_trt_alias <- length(trt_alias_idx)
   for (j in trt_alias_idx) {
     col <- roles$col[j]
-    prefix <- if (n_trt_alias == 1L) "trt_" else paste0(col, "_trt_")
+    prefix <- if (n_trt_alias == 1L) "trt_" else paste0(code_name(col), "_trt_")
     res <- alias_levels(df[[col]], prefix = prefix)
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
@@ -1068,7 +1079,7 @@ mask <- function(df,
       # map records original numerals so unmask() restores them.
       x <- as.character(x)
     }
-    res <- alias_levels(x, prefix = paste0(col, tag))
+    res <- alias_levels(x, prefix = paste0(code_name(col), tag))
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
   }
@@ -1078,7 +1089,7 @@ mask <- function(df,
   for (j in cov_alias_idx) {
     col <- roles$col[j]
     perm <- synthesise_categorical_local(df[[col]])
-    res <- alias_levels(perm, prefix = paste0(col, "_L"))
+    res <- alias_levels(perm, prefix = paste0(code_name(col), "_L"))
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
   }
@@ -1086,7 +1097,8 @@ mask <- function(df,
   # Grained columns: one draw per unit, broadcast to the unit's rows.
   for (g in unit_groups) {
     res <- .synthesise_grain_group(
-      df, g, roles, jitter = isTRUE(opts$jitter_numeric), noise = noise
+      df, g, roles, jitter = isTRUE(opts$jitter_numeric), noise = noise,
+      code_name = code_name
     )
     for (col in names(res$columns)) {
       synth[[col]] <- res$columns[[col]]

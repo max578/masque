@@ -68,6 +68,8 @@
 #'     (a dose) is aliased like a categorical one.
 #'   \item Categorical covariate with a frequency-1 level in collaborate ->
 #'     `high`.
+#'   \item Covariate or outcome linked across the tables of a set, which
+#'     [mask_set()] does when `links` names it -> `medium`.
 #'   \item Outcome with exact-match-pct > 1\% in collaborate -> `medium`.
 #'   \item Numeric covariate with exact-match-pct > 5\% in collaborate ->
 #'     `medium`.

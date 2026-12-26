@@ -24,6 +24,11 @@
 #' two tables hold the same values, as rounded yields do. Name a numeric key in
 #' `links`, or give it the action `alias` or `keep`, to join on it.
 #'
+#' In null and collaborate mode a categorical covariate is not a link either,
+#' because one code per value would keep its pattern over the rows. To join on
+#' it, give it the role `treatment` or `design` if that is what it is, or name
+#' it in `links`. [audit_mask()] grades a covariate named there `medium`.
+#'
 #' A table whose values in the column overlap no other table's is left out of
 #' the link and masked on its own, with a `masque_table_not_linked` warning.
 #'
@@ -52,10 +57,10 @@
 #' @param mode One of `"null"`, `"local"` or `"collaborate"`. When omitted
 #'   and `roles` are supplied, inherit their common mode. Tables prepared for
 #'   different modes must be reconciled explicitly. Otherwise default to
-#'   `"null"`. In null mode a column drawn as noise is not linked across
-#'   tables unless it is named in `links`, and in every mode the same holds for
-#'   a simulated number. A warning says so when another table holds the same
-#'   values as labels or as a kept column.
+#'   `"null"`. In null and collaborate mode a categorical covariate is not
+#'   linked across tables unless it is named in `links`, and in every mode the
+#'   same holds for a simulated number. A warning says so when another table
+#'   holds the same values as a coded or kept column.
 #' @param seed `NULL` (default), an integer, or the key of an earlier bundle; see
 #'   [mask()]. Each table draws from a stream of its own derived from it.
 #' @param clean Hygiene mode passed to [clean_table()] for every table
@@ -470,7 +475,9 @@ mask_set <- function(input,
       (identical(mode, "null") | family %in% "numbers")
     is_measured <- !named & .has_action(roles, tabs, col, "scramble") &
       family %in% "numbers"
-    is_drawn <- is_noise | is_measured
+    is_redrawn <- !named & .shareable_mode(mode) & family %in% "labels" &
+      .rows_redrawn(roles, tabs, col)
+    is_drawn <- is_noise | is_measured | is_redrawn
     vals <- lapply(tabs, function(nm) {
       unique(stats::na.omit(as.character(tables[[nm]][[col]])))
     })
@@ -489,7 +496,8 @@ mask_set <- function(input,
     out <- list(
       values = tabs[left & !type_out], type = tabs[left & type_out],
       noise = tabs[drawn_out & is_noise],
-      measured = tabs[drawn_out & is_measured]
+      measured = tabs[drawn_out & is_measured],
+      redrawn = tabs[drawn_out & is_redrawn & !is_noise]
     )
     # One link per type, so that a kept number is not coded with the labels.
     for (f in unique(family[linked])) {
@@ -498,7 +506,7 @@ mask_set <- function(input,
       )))
       out <- list()
     }
-    if (length(out$noise) || length(out$measured)) {
+    if (length(out$noise) || length(out$measured) || length(out$redrawn)) {
       groups <- c(groups, list(list(
         name = col, tables = character(), unlinked = out
       )))
@@ -562,7 +570,8 @@ mask_set <- function(input,
             values = "its values there match no other table.",
             type = "its type there differs from the linked tables.",
             noise = "it is drawn as noise there.",
-            measured = "it is simulated as a measurement there."
+            measured = "it is simulated as a measurement there.",
+            redrawn = "it is a covariate there, so its rows are redrawn."
           )
         ),
         i = switch(why,
@@ -578,6 +587,11 @@ mask_set <- function(input,
           measured = paste0(
             "A join on it does not pair the rows that match in the source. ",
             "Name it in {.arg links} to give it the same codes in every table."
+          ),
+          redrawn = paste0(
+            "A join on it does not pair the rows that match in the source. If ",
+            "it is a treatment or a design column, say so with ",
+            "{.fn set_role}, or name it in {.arg links}."
           )
         )
       ), class = "masque_table_not_linked")
@@ -590,6 +604,18 @@ mask_set <- function(input,
   vapply(tabs, function(nm) {
     r <- roles[[nm]]
     isTRUE(any(r$action[r$col == col] == action))
+  }, logical(1L))
+}
+
+# TRUE for each of the tables where mask() moves the labels of `col` between
+# rows. A treatment, a design column and a key are coded in place instead.
+.rows_redrawn <- function(roles, tabs, col) {
+  vapply(tabs, function(nm) {
+    r <- roles[[nm]]
+    i <- match(col, r$col)
+    r$action[i] %in% "noise" ||
+      (r$action[i] %in% "scramble" && !r$role[i] %in% "treatment") ||
+      (r$action[i] %in% "alias" && r$role[i] %in% "covariate")
   }, logical(1L))
 }
 

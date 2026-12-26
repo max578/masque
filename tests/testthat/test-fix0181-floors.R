@@ -163,3 +163,31 @@ test_that("the audit counts observed values when it looks at small levels", {
   full <- masque:::.audit_row_terms(df, rec, rep(1, nrow(df)))
   expect_false(any(full$small_rows))
 })
+
+# Twelve sites of four blocks of four plots; block SD 5, residual SD 1. The
+# blocks are labelled as rep within site, or each with a label of its own.
+.fl_blocks <- function(i, nested) {
+  withr::with_seed(i, {
+    d <- expand.grid(
+      trt = paste0("G", 1:4), rep = paste0("R", 1:4), site = paste0("S", 1:12),
+      stringsAsFactors = FALSE
+    )
+    cell <- rep(1:48, each = 4L)
+    d$yield <- round(100 + stats::rnorm(48L, 0, 5)[cell] + stats::rnorm(192L), 2)
+    if (!nested) {
+      d$block <- paste0("B", cell)
+      d$rep <- d$site <- NULL
+    }
+    d
+  })
+}
+
+test_that("the audit grades small blocks alike however they are labelled", {
+  grade <- function(i, nested) {
+    m <- .fl_site_clone(.fl_blocks(i, nested), i)
+    m@audit$leakage_class[m@audit$col == "yield"]
+  }
+  nested <- vapply(1:6, grade, "", nested = TRUE)
+  expect_identical(vapply(1:6, grade, "", nested = FALSE), rep("high", 6L))
+  expect_identical(nested, rep("high", 6L))
+})

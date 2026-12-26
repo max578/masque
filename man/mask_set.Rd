@@ -52,10 +52,10 @@ table left out of a link that the others have is named in a
 \item{mode}{One of \code{"null"}, \code{"local"} or \code{"collaborate"}. When omitted
 and \code{roles} are supplied, inherit their common mode. Tables prepared for
 different modes must be reconciled explicitly. Otherwise default to
-\code{"null"}. In null mode a column drawn as noise is not linked across
-tables unless it is named in \code{links}, and in every mode the same holds for
-a simulated number. A warning says so when another table holds the same
-values as labels or as a kept column.}
+\code{"null"}. In null and collaborate mode a categorical covariate is not
+linked across tables unless it is named in \code{links}, and in every mode the
+same holds for a simulated number. A warning says so when another table
+holds the same values as a coded or kept column.}
 
 \item{seed}{\code{NULL} (default), an integer, or the key of an earlier bundle; see
 \code{\link[=mask]{mask()}}. Each table draws from a stream of its own derived from it.}
@@ -134,6 +134,11 @@ is set, the same for the same seed. Set a linked column's action to
 A numeric outcome or covariate that is simulated is not a link, even when
 two tables hold the same values, as rounded yields do. Name a numeric key in
 \code{links}, or give it the action \code{alias} or \code{keep}, to join on it.
+
+In null and collaborate mode a categorical covariate is not a link either,
+because one code per value would keep its pattern over the rows. To join on
+it, give it the role \code{treatment} or \code{design} if that is what it is, or name
+it in \code{links}. \code{\link[=audit_mask]{audit_mask()}} grades a covariate named there \code{medium}.
 
 A table whose values in the column overlap no other table's is left out of
 the link and masked on its own, with a \code{masque_table_not_linked} warning.

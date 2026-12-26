@@ -91,6 +91,8 @@ recipe records.
 (a dose) is aliased like a categorical one.
 \item Categorical covariate with a frequency-1 level in collaborate ->
 \code{high}.
+\item Covariate or outcome linked across the tables of a set, which
+\code{\link[=mask_set]{mask_set()}} does when \code{links} names it -> \code{medium}.
 \item Outcome with exact-match-pct > 1\\% in collaborate -> \code{medium}.
 \item Numeric covariate with exact-match-pct > 5\\% in collaborate ->
 \code{medium}.

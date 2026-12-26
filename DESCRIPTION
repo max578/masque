@@ -45,6 +45,7 @@ Imports:
     data.table (>= 1.15.0),
     digest (>= 0.6.21),
     Matrix,
+    methods,
     openssl,
     S7 (>= 1.0.0),
     stats,

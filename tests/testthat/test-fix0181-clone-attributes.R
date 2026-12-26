@@ -273,3 +273,20 @@ test_that("masking leaves the caller's table as it was", {
   expect_identical(attr(d, "source_file"), "/ward/trial_2024.csv")
   expect_identical(attr(d$age, "label"), "Age at surgery, ward 4")
 })
+
+test_that("a kept column of an S4 class keeps its slots and no more", {
+  where <- environment()
+  span <- methods::setClass(
+    "masqueTestSpan", contains = "numeric", slots = c(hour = "numeric"),
+    where = where
+  )
+  withr::defer(methods::removeClass("masqueTestSpan", where = where))
+  x <- span(as.numeric(1:3), hour = c(4, 5, 6))
+  labelled <- x
+  attr(labelled, "label") <- "Ward 4"
+  bare <- masque:::.bare_column(labelled)
+  expect_true(isS4(bare))
+  expect_identical(bare, x)
+  expect_true(methods::validObject(bare))
+  expect_identical(attr(labelled, "label"), "Ward 4")
+})

@@ -92,3 +92,60 @@ test_that("reveal_maps shows the column-name map", {
   expect_match(out, "Sepal.Length")
   expect_match(out, "col_001")
 })
+
+# Coded columns of every kind that carries its own name in its codes.
+coded_table <- function() {
+  data.frame(
+    smith_farm = rep(c("north", "south", "east", "west"), each = 12L),
+    drug_a = rep(c("p", "q"), 24L), drug_b = rep(c("s", "t", "u"), 16L),
+    hiv_status = rep(c("neg", "neg", "pos", "neg", "unk"), length.out = 48L),
+    ward_type = rep(c("x", "y", "x", "z"), each = 12L),
+    yield = round(5 + sin(1:48), 3), patient = sprintf("P%02d", 1:48)
+  )
+}
+
+coded_roles <- function(df, mode) {
+  r <- propose_roles(df, mode = mode, detect = FALSE)
+  r <- set_role(r, "smith_farm", role = "design", action = "alias")
+  r <- set_role(r, c("drug_a", "drug_b"), role = "treatment")
+  r <- set_role(r, c("hiv_status", "ward_type"), role = "covariate")
+  set_role(r, "patient", role = "id", action = "alias")
+}
+
+test_that("an aliased column name is not left in the codes of its cells", {
+  df <- coded_table()
+  for (mode in c("null", "collaborate")) {
+    r <- coded_roles(df, mode)
+    m <- suppressWarnings(mask(df, r, mode = mode, seed = 1L, alias_names = TRUE))
+    s <- synthetic(m)
+    text <- c(names(s), unlist(lapply(s, function(x) {
+      c(as.character(x), levels(x))
+    })))
+    for (nm in names(df)) {
+      expect_false(any(grepl(nm, text, fixed = TRUE)), label = paste(mode, nm))
+    }
+    expect_match(as.character(s$col_001), "^col_001_D[0-9]{3}$")
+    # The recipe still maps both ways.
+    fwd <- apply_recipe(df, recipe(m))
+    expect_identical(as.character(fwd$col_001), as.character(s$col_001))
+    back <- unmask(fwd, recipe(m))
+    for (nm in setdiff(names(df), "yield")) {
+      expect_identical(as.character(back[[nm]]), df[[nm]], label = nm)
+    }
+    # The draws are those of a clone with its real names.
+    plain <- synthetic(suppressWarnings(mask(df, r, mode = mode, seed = 1L)))
+    expect_identical(s$col_006, plain$yield)
+    expect_identical(sub("^col_004", "hiv_status", as.character(s$col_004)),
+                     as.character(plain$hiv_status))
+  }
+})
+
+test_that("only the names that are aliased leave the codes", {
+  df <- coded_table()
+  m <- suppressWarnings(mask(
+    df, coded_roles(df, "null"), seed = 1L, alias_names = "hiv_status"
+  ))
+  s <- synthetic(m)
+  expect_match(as.character(s$col_004), "^col_004_L")
+  expect_match(as.character(s$smith_farm), "^smith_farm_D")
+})
