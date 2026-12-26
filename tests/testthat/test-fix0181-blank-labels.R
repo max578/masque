@@ -164,3 +164,20 @@ test_that("alias_levels() and permute_levels() map the empty string", {
     expect_true(same_groups(as.character(pm$x), x))
   }
 })
+
+test_that("a blank label held by one row does not stop a conditional clone", {
+  df <- data.frame(
+    site = rep(c("P", "Q", "R"), each = 20L),
+    block = paste0("b", rep(1:15, each = 4L)),
+    variety = rep(c("A", "B", "C", "D", "E"), 12L),
+    yield = round(5 + sin(seq_len(60L) * 1.9), 2), stringsAsFactors = FALSE
+  )
+  df$block[1L] <- ""
+  for (mode in c("collaborate", "local")) {
+    r <- propose_roles(df, mode = mode, detect = FALSE)
+    m <- suppressWarnings(
+      mask(df, r, mode = mode, seed = 1L, conditional = TRUE)
+    )
+    expect_false(anyNA(synthetic(m)$yield), label = mode)
+  }
+})

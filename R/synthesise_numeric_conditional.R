@@ -255,9 +255,10 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
 }
 
 # A column can carry a shift when two or more levels reach the floor; smaller
-# levels are pooled by `.collapse_singletons()`.
-.shiftable <- function(v, floor = 2L) {
-  tab <- table(as.character(v))
+# levels are pooled by `.collapse_singletons()`. `observed` marks the rows that
+# hold a value of the shifted number.
+.shiftable <- function(v, floor = 2L, observed = rep(TRUE, length(v))) {
+  tab <- table(as.character(v[observed]))
   sum(tab >= floor) >= 2L
 }
 
@@ -283,12 +284,16 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
 }
 
 # Levels below the floor share one pooled level, so the shift a row receives is
-# never that row's own outcome. A pool still below the floor gets no shift.
-.collapse_singletons <- function(v, floor = 2L) {
+# never that row's own outcome. A pool still below the floor gets no shift. The
+# floor counts observed values as well as rows; a level with none is left alone.
+.collapse_singletons <- function(v, floor = 2L,
+                                 observed = rep(TRUE, length(v))) {
   v <- as.character(v)
   tab <- table(v)
-  single <- names(tab)[tab < floor]
-  if (sum(tab[single]) < floor) {
+  seen <- table(factor(v[observed], levels = names(tab)))
+  small <- as.vector(tab < floor | (seen > 0L & seen < floor))
+  single <- names(tab)[small]
+  if (sum(seen[small]) < floor) {
     v[v %in% single] <- NA_character_
     return(factor(v))
   }
@@ -305,7 +310,8 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
 #' Blocking, environment and coordinate terms are shrunk by
 #' `tau2 / (tau2 + sigma2 / m)`, with `tau2` the between-level variance of the
 #' effects net of noise and `m` the rows per level. A stratum column shifted
-#' for fallback rows carries its treatment means unshrunk.
+#' for fallback rows carries its treatment means unshrunk. Each numeric column
+#' has its own fit, whose level floors count that column's observed values.
 #'
 #' @returns A list: the shift matrix, the terms kept within the parameter
 #'   budget, and per numeric column the factor `sqrt((n - 1) / (n - 1 - p))`
@@ -338,18 +344,21 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
   n_fit <- min(vapply(x_num, function(y) sum(!is.na(y)), integer(1L)))
   # Over the parameter budget, pairs go first (last pair first), then
   # columns in the ladder's drop order.
+  predictors <- function(cols, observed) {
+    rhs <- lapply(cols, function(term) {
+      .collapse_singletons(terms[[term]], floors[[term]], observed)
+    })
+    names(rhs) <- cols
+    if (with_stratum) {
+      rhs <- c(list(.stratum = key), rhs)
+    }
+    as.data.frame(rhs, check.names = FALSE, stringsAsFactors = FALSE)
+  }
   repeat {
     if (!length(shifted)) {
       return(none)
     }
-    rhs <- lapply(shifted, function(term) {
-      .collapse_singletons(terms[[term]], floors[[term]])
-    })
-    names(rhs) <- shifted
-    if (with_stratum) {
-      rhs <- c(list(.stratum = key), rhs)
-    }
-    rhs <- as.data.frame(rhs, check.names = FALSE, stringsAsFactors = FALSE)
+    rhs <- predictors(shifted, rep(TRUE, nrow(x_num)))
     n_par <- 1L + sum(vapply(rhs, nlevels, integer(1L)) - 1L)
     if (n_par < n_fit) {
       break
@@ -361,19 +370,29 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
       shifted[-1L]
     }
   }
-  ok <- stats::complete.cases(rhs)
-  form <- stats::as.formula(paste(
-    "~", paste(sprintf("`%s`", names(rhs)), collapse = " + ")
-  ))
-  mm <- stats::model.matrix(form, data = rhs[ok, , drop = FALSE])
-  term_of <- attr(mm, "assign")
-  labels <- gsub("`", "", attr(stats::terms(form), "term.labels"), fixed = TRUE)
-  shift_terms <- which(labels != ".stratum")
-  n_lev <- vapply(rhs, nlevels, integer(1L))[labels]
+  carried <- character()
   for (col in names(x_num)) {
+    observed <- !is.na(x_num[[col]])
+    own <- shifted[vapply(shifted, function(term) {
+      .shiftable(terms[[term]], floors[[term]], observed)
+    }, logical(1L))]
+    if (!length(own)) next
+    rhs <- predictors(own, observed)
+    ok <- stats::complete.cases(rhs)
+    form <- stats::as.formula(paste(
+      "~", paste(sprintf("`%s`", names(rhs)), collapse = " + ")
+    ))
+    mm <- stats::model.matrix(form, data = rhs[ok, , drop = FALSE])
+    term_of <- attr(mm, "assign")
+    labels <- gsub(
+      "`", "", attr(stats::terms(form), "term.labels"), fixed = TRUE
+    )
+    shift_terms <- which(labels != ".stratum")
+    n_lev <- vapply(rhs, nlevels, integer(1L))[labels]
     y <- x_num[[col]][ok]
     fit_rows <- !is.na(y)
     if (sum(fit_rows) <= ncol(mm)) next
+    carried <- union(carried, own)
     fit <- stats::lm.fit(mm[fit_rows, , drop = FALSE], y[fit_rows])
     beta <- fit$coefficients
     beta[is.na(beta)] <- 0
@@ -395,7 +414,9 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
       inflate[[col]] <- sqrt((n - 1) / (n - 1 - p_eff))
     }
   }
-  list(shift = shift, shifted = shifted, inflate = inflate)
+  list(
+    shift = shift, shifted = intersect(shifted, carried), inflate = inflate
+  )
 }
 
 # Signal share of a term's level effects: between-level variance net of the

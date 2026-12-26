@@ -16,7 +16,6 @@
   if (is.null(coarsened)) coarsened <- character()
   na_pattern_uniq <- .global_na_pattern_uniqueness(df)
   strata <- .audit_strata(df, rec)
-  row_terms <- .audit_row_terms(df, rec)
   design_cols <- intersect(
     rec@roles$col[rec@roles$role == "design"], names(df)
   )
@@ -82,7 +81,9 @@
     if (in_synth && kind %in% c("numeric", "integer") &&
       .audit_numeric_resimulated(action) && !is_grained && !two_valued &&
       !(col %in% linked) && comparable_n >= .MIN_STRATUM) {
-      row_track <- .row_tracking(x, synth[[col]], row_terms)
+      row_track <- .row_tracking(
+        x, synth[[col]], .audit_row_terms(df, rec, x)
+      )
     }
 
     # Same-row match against a permutation baseline: categorical, date and
@@ -212,17 +213,19 @@
 # large terms, whose means a clone may keep, and the rows held by small levels,
 # whose means sit close to those rows. A treatment's means are the point of a
 # conditional clone, so its levels count as small only below the stratum floor.
-.audit_row_terms <- function(df, rec) {
+# A level's size is the number of its rows that hold a value of `x`.
+.audit_row_terms <- function(df, rec, x) {
+  observed <- !is.na(x)
   used <- intersect(.prop_or(rec, "conditioning_used", character()), names(df))
   shifted <- .prop_or(rec, "conditioning_shifted", character())
   cols <- intersect(unique(c(used, unlist(strsplit(shifted, ":", fixed = TRUE)))), names(df))
   treatment <- rec@roles$col[rec@roles$role == "treatment"]
   small_rows <- rep(FALSE, nrow(df))
   large <- list()
-  # Rows per level, row by row, for a partition.
+  # Observed values per level, row by row, for a partition.
   level_size <- function(partition) {
     id <- .row_group_id(.cols(df, partition))
-    tabulate(id)[id]
+    tabulate(id[observed], max(id))[id]
   }
   for (cl in cols) {
     trt <- cl %in% treatment
@@ -230,7 +233,7 @@
     top <- if (trt) .MIN_STRATUM - 1L else .AUDIT_THRESHOLDS$row_cell_small
     bottom <- if (trt) 2L else 3L
     small_rows <- small_rows | (size >= bottom & size <= top)
-    if (stats::median(size) > top) {
+    if (stats::median(size[observed]) > top) {
       large <- c(large, list(df[[cl]]))
     }
   }

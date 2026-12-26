@@ -99,3 +99,67 @@ test_that("a rare binary column keeps its share beside another column", {
   se <- sqrt(0.05 * 0.95 / n / 200)
   expect_lt(abs(mean(share) - 0.05), 4 * se)
 })
+
+# Twelve sites of 12 plots, half of them with `k` observed yields: the ladder
+# drops `site`, whose main effect comes back as a shift.
+.fl_sites <- function(i, k) {
+  withr::with_seed(i, {
+    s <- rep(1:12, each = 12L)
+    trt <- rep(paste0("V", 1:4), 36L)
+    y <- stats::rnorm(12L, 50, 5)[s] + stats::rnorm(144L, 0, 0.5) +
+      rep(1:4, 36L)
+    y[s > 6L & rep(1:12, 12L) > k] <- NA
+    data.frame(site = paste0("S", s), trt = trt, yield = round(y, 2),
+               stringsAsFactors = FALSE)
+  })
+}
+
+.fl_site_clone <- function(df, seed, mode = "collaborate") {
+  r <- quiet_detection(propose_roles(df, mode = mode, detect = FALSE))
+  r <- set_role(r, "trt", role = "treatment")
+  suppressWarnings(mask(df, r, mode = mode, seed = seed, conditional = TRUE))
+}
+
+test_that("a site with one or two observed yields does not give them back", {
+  for (k in 1:2) {
+    d <- vapply(1:12, function(i) {
+      df <- .fl_sites(i, k)
+      m <- .fl_site_clone(df, i)
+      at <- which(df$site %in% paste0("S", 7:12) & !is.na(df$yield))
+      s <- synthetic(m)$yield[at]
+      y <- df$yield[at]
+      other <- outer(s, y, "-")[outer(df$site[at], df$site[at], "!=")]
+      c(own = stats::median(abs(s - y)), other = stats::median(abs(other)))
+    }, numeric(2L))
+    # The site SD is 5 and the residual SD 0.5: a leak lies near 0.3.
+    expect_gt(stats::median(d["own", ]), 2)
+    expect_gt(stats::median(d["own", ]) / stats::median(d["other", ]), 0.4)
+  }
+})
+
+test_that("a site with enough observed yields still keeps its mean", {
+  df <- .fl_sites(1, 12L)
+  m <- .fl_site_clone(df, 1L)
+  a <- tapply(df$yield, df$site, mean)
+  b <- tapply(synthetic(m)$yield, df$site, mean)
+  expect_gt(stats::cor(a, b), 0.9)
+})
+
+test_that("the floor of one column does not change the shift of another", {
+  df <- .fl_sites(2, 1L)
+  df$protein <- .fl_sites(3, 12L)$yield
+  m <- .fl_site_clone(df, 1L)
+  a <- tapply(df$protein, df$site, mean)
+  b <- tapply(synthetic(m)$protein, df$site, mean)
+  expect_gt(stats::cor(a, b), 0.9)
+})
+
+test_that("the audit counts observed values when it looks at small levels", {
+  df <- .fl_sites(4, 4L)
+  rec <- recipe(.fl_site_clone(df, 1L))
+  terms <- masque:::.audit_row_terms(df, rec, df$yield)
+  small <- df$site %in% paste0("S", 7:12) & !is.na(df$yield)
+  expect_true(all(terms$small_rows[small]))
+  full <- masque:::.audit_row_terms(df, rec, rep(1, nrow(df)))
+  expect_false(any(full$small_rows))
+})
