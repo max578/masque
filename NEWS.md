@@ -37,7 +37,9 @@ clone made with 0.18.0 or earlier, make a new one.
 * `mask_set()` drops a shared column when you give it the action `drop`, or
   when its name suggests personal data. It used to code the column and keep
   it. Name the column in `links` to keep it as a coded key. A key that is
-  dropped only by the default for identifiers and text is still linked.
+  dropped only by the default for identifiers and text is still linked, unless
+  every other table simulates it. It is then missing from the clone, and a
+  `masque_table_not_linked` warning says so.
 * `mask_set()` no longer links a numeric outcome or covariate that it
   simulates. In collaborate and local mode, two tables with a yield in common
   had their yields turned into text codes. A numeric key that is proposed as a
@@ -47,7 +49,10 @@ clone made with 0.18.0 or earlier, make a new one.
   column in place whenever two tables had a value in common, so a clinical
   grade kept its real pattern over the rows. A genotype column called `gen`
   joins the tables once you confirm it as the treatment. `audit_mask()` grades
-  a covariate named in `links` as medium.
+  a covariate named in `links` as medium, or high where one row holds a level,
+  as in a lookup table. `write_set()` refuses a high grade by default. A
+  `masque_table_not_linked` warning names a key whose join is lost this way and
+  gives the `links` value that restores it.
 * With `alias_names`, the codes in a column start with the alias of its name,
   as in `col_002_L001`. They started with the real name.
 * A `links` name that cannot be linked, and an unknown key in a `coords`

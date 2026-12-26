@@ -785,7 +785,9 @@ A categorical covariate is not linked either in the default and collaborate
 modes, even when two tables hold the same labels. One code per label would show
 which rows share a value, such as a clinical grade. That is why the example
 confirms `gen` as the treatment first. If you name a covariate in `links`, its
-codes keep that pattern and `audit_mask()` grades it medium.
+codes keep that pattern and `audit_mask()` grades it medium. The grade is high
+where one row holds a level, as in a lookup table with one row per key, and
+`write_set()` then refuses the set unless you pass `allow_high = TRUE`.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one
