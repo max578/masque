@@ -694,9 +694,15 @@ HIGH table-level finding blocks the writers as a column finding does. Two
 kinds of table give a collaborate clone made largely of real rows, which is
 refused: numeric columns computed from one another, such as one yield in three
 units, and a yes/no column beside a precise measurement that it largely
-decides. Two closely related measurements recorded to few digits can be refused
-too. Keep one of the columns, give one the action `noise`, or use the default
-mode.
+decides. Keep only one of such columns, or use the default mode.
+
+Two closely related measurements recorded to one decimal, with values only a few
+units apart, such as soil pH and conductivity, are often refused too. The clone
+repeats more real rows than a fresh sample would: 37 per cent against 25 at 100
+rows and a correlation of 0.90. About half of such clones were refused in our
+simulations, and all of them at 0.97. Give one of the two columns the action
+`noise`, or use the default mode. A data owner who has reviewed the clone can
+pass `allow_high = TRUE`.
 
 The whole-row check reads the design columns too. In a table with many sites, a
 real set of three yields that lands on another site does not count, so such a

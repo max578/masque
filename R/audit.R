@@ -91,11 +91,15 @@
 #'     where few different rows are possible, as with six related yes/no
 #'     columns, and the notes say so. The test: columns drawn one by one from
 #'     the original already give a real row at least half the time, not counting
-#'     a value that only one different real row holds. The chance share of `same_row_joint` ignores the relation
-#'     between columns, so three or more strongly related yes/no columns can
-#'     reach `high` with no row copied. In collaborate mode these verdicts
-#'     raise `masque_high_leakage` and block package-managed writers; in
-#'     local mode they are reported in the notes and graded `low`.
+#'     a value that only one different real row holds. Two closely related
+#'     measurements recorded to one decimal often reach `high`, because the
+#'     clone repeats more real rows than a fresh sample would: give one the
+#'     action `noise`, use the default mode, or review the clone and pass
+#'     `allow_high = TRUE` to the writer. The chance share of `same_row_joint`
+#'     ignores the relation between columns, so three or more strongly related
+#'     yes/no columns can reach `high` with no row copied. In collaborate mode
+#'     these verdicts raise `masque_high_leakage` and block package-managed
+#'     writers; in local mode they are reported in the notes and graded `low`.
 #'   \item Ignore column retained in local -> `low` (informational).
 #' }
 #'

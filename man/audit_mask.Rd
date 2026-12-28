@@ -116,11 +116,15 @@ excess of at least 3 cells and four standard deviations -> \code{high}
 where few different rows are possible, as with six related yes/no
 columns, and the notes say so. The test: columns drawn one by one from
 the original already give a real row at least half the time, not counting
-a value that only one different real row holds. The chance share of \code{same_row_joint} ignores the relation
-between columns, so three or more strongly related yes/no columns can
-reach \code{high} with no row copied. In collaborate mode these verdicts
-raise \code{masque_high_leakage} and block package-managed writers; in
-local mode they are reported in the notes and graded \code{low}.
+a value that only one different real row holds. Two closely related
+measurements recorded to one decimal often reach \code{high}, because the
+clone repeats more real rows than a fresh sample would: give one the
+action \code{noise}, use the default mode, or review the clone and pass
+\code{allow_high = TRUE} to the writer. The chance share of \code{same_row_joint}
+ignores the relation between columns, so three or more strongly related
+yes/no columns can reach \code{high} with no row copied. In collaborate mode
+these verdicts raise \code{masque_high_leakage} and block package-managed
+writers; in local mode they are reported in the notes and graded \code{low}.
 \item Ignore column retained in local -> \code{low} (informational).
 }
 
