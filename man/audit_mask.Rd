@@ -116,7 +116,9 @@ excess of at least 3 cells and four standard deviations -> \code{high}
 rows found once in the original also pass that limit, and \code{medium}
 otherwise. Tables where few different rows are possible, such as six
 related yes/no columns, repeat rows that many originals share, and the
-notes say so. In collaborate mode these verdicts
+notes say so. The chance share of \code{same_row_joint} ignores the relation
+between columns, so three or more strongly related yes/no columns can
+reach \code{high} with no row copied. In collaborate mode these verdicts
 raise \code{masque_high_leakage} and block package-managed writers; in
 local mode they are reported in the notes and graded \code{low}.
 \item Ignore column retained in local -> \code{low} (informational).

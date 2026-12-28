@@ -1,14 +1,18 @@
 ## Submission
 
-This is masque 0.18.1, a fix release. masque makes synthetic copies of
-confidential tables. An audit of 0.18.0 found cases in which a copy could keep
-more of the original data than the documentation says, for example the index of
-a `data.table`, which gives the original row order. These are corrected here.
-We submit within two months of 0.18.0 because users of 0.18.0 may be sharing
-such copies.
+This is masque 0.18.1, a fix release that closes disclosure faults. masque
+makes synthetic copies of confidential tables. A review of 0.18.0 found cases in
+which a copy could show more of the original data than the documentation says,
+with no warning: real follow-up times in a default copy, real place names in a
+copy meant to be shared, and the index of a `data.table`, which gives the
+original row order. It also found wrong results, such as merged identifiers of
+16 digits. These are corrected here. We submit within two months of 0.18.0
+because users of 0.18.0 may be sharing such copies.
 
-`NEWS.md` lists the changes. openssl moves from Suggests to Imports. The
-maintainer and the licence are unchanged.
+`NEWS.md` lists the changes, breaking changes first. Some calls now stop, and
+some copies change under the same seed, because the faults could not be closed
+otherwise. openssl moves from Suggests to Imports. The maintainer and the
+licence are unchanged.
 
 ## Test environments
 

@@ -6,6 +6,7 @@ CRD
 Codecov
 Doherty
 Donut
+Eastings
 GRDC
 Gesink
 IBD
@@ -52,6 +53,7 @@ deciles
 dev
 difftime
 donut
+eastings
 errored
 et
 funder
@@ -72,7 +74,9 @@ maintainer's
 masqued
 matchable
 microdata
+misspelt
 multiset
+northings
 oldrel
 openssl
 orchestrator
