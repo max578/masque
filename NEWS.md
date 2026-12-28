@@ -86,7 +86,7 @@ clone made with 0.18.0 or earlier, make a new one.
 * A `links` name that cannot be linked, and an unknown key in a `coords`
   entry, now stop the call.
 * Clones with two or more scrambled numeric columns change under the same
-  seed, because of the copula fix below.
+  seed, because of the copula fixes below.
 * A coded numeric id, key or treatment that holds 100000 or a similar round
   number gets other codes under the same integer seed, about half of them in a
   long column. A site numbered like that in the `by` of `coords` moves
@@ -156,6 +156,9 @@ clone made with 0.18.0 or earlier, make a new one.
 * `save_plan()` keeps the personal-data flag, so a kept contact column is
   still graded HIGH after `read_plan()`.
 * `set_role()` on a roles table without a mode uses the null-mode defaults.
+* Local and collaborate clones keep the correlations of 0/1 columns and other
+  numeric columns with few distinct values. They came out 20 to 60 per cent too
+  weak.
 * The copula keeps the distribution of a column with few distinct values. A
   0/1 column with 5 per cent ones could lose them all.
 * `apply_recipe()` accepts the original table when it has row names.

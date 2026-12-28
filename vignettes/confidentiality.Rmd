@@ -451,7 +451,9 @@ In local and collaborate mode, numeric columns that are re-simulated
 together share one Gaussian copula, fitted on the normal scores of their
 ranks. A Gaussian copula holds a single correlation per pair, so it
 reproduces a *monotone* association (linear, or any order-preserving curve)
-but not a dependence that a correlation cannot express. A non-monotone
+but not a dependence that a correlation cannot express. A very strong
+relation between two columns of few values, such as two yes/no columns that
+nearly always agree, can come back a little weaker. A non-monotone
 relationship, such as a U-shaped dependence of an outcome on a covariate,
 reads as near-zero rank correlation and is reproduced as near-independence.
 

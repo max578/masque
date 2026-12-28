@@ -295,17 +295,17 @@ test_that("fewer than five units in collaborate mode fall back to rows", {
 })
 
 test_that("grain = FALSE is the recorded row-level clone", {
-  # Re-taken in 0.18.1, when the copula was scaled to variance 1. Without that
-  # line the 0.18.0 digests held.
+  # Re-taken in 0.18.1, when the copula was scaled to variance 1 and corrected
+  # for ties. Without those steps the 0.18.0 digests held.
   base <- c(
     local_FALSE =
-      "8fedb43a59df8178fa8b65a9bc3210672123bd7784c97ed19ff63e73dd5912a5",
+      "6def0ab6a99ad6feb70f0063a32791d5564420ddfd4508d70c4d3706b9c75453",
     local_TRUE =
-      "9d52e303d24704a527a956ea1f0e3a8d77ddad555ff0362a4493fd74fea32d71",
+      "756012cf25d15b6bcc83f3f42eb21a397692dfab88cc3387588eaeed24168b10",
     collaborate_FALSE =
-      "b489114ed880f8f1be30ecf5176ab6352ec1f18396a041c85ed7e2524ae1f970",
+      "f12344ea83bb8f8e1cd16d41cee9f5b4ecefc3d9ac9359cc057e9306dc6cf64a",
     collaborate_TRUE =
-      "2bb1433d1e3be76fd98e8f01cda3e2b8231d6df75227b47c8804aabf5f2cc928"
+      "aaf93b1ec4debd6b18f2711e6edf9c2a8b70bce9af8d33b537613750b75f4e85"
   )
   df <- .fx_met()
   for (cb in .fx_combos) {

@@ -90,6 +90,15 @@ synthesise_numeric_local <- function(
     diag(sigma)[zero_var] <- 1
   }
 
+  # Cutting the normal draw into tied values weakens a correlation, so a pair
+  # with a tied column takes the latent value that gives the observed one back.
+  tied <- !zero_var & vapply(x_obs, function(x) {
+    anyDuplicated(x[!is.na(x)]) > 0L
+  }, logical(1))
+  if (any(tied)) {
+    sigma <- .untie_correlation(stats::cov2cor(sigma), Z, tied, zero_var)
+  }
+
   if (regularise) {
     ev <- min(eigen(sigma, symmetric = TRUE, only.values = TRUE)$values)
     if (!is.finite(ev) || ev < sqrt(.Machine$double.eps)) {
@@ -144,4 +153,53 @@ synthesise_numeric_local <- function(
     ch <- chol(sigma + diag(ridge, nrow(sigma)))
   }
   ch
+}
+
+# The latent correlations of a Gaussian copula from `r`, the correlations of the
+# normal scores `Z`. A tied column is a step function of its latent normal. Two
+# such functions correlate as the sum over k of a_k b_k rho^k, with a and b
+# their scaled Hermite coefficients, and the sum is solved for rho. The result
+# is never weaker than `r`. Where no rho reaches the observed value, the pair
+# takes the end of the range.
+.untie_correlation <- function(r, Z, tied, skip, n_terms = 200L) {
+  p <- ncol(Z)
+  coefs <- vapply(seq_len(p), function(j) {
+    if (skip[j]) return(numeric(n_terms))
+    .step_hermite(Z[!is.na(Z[, j]), j], n_terms)
+  }, numeric(n_terms))
+  for (i in seq_len(p - 1L)) {
+    for (j in (i + 1L):p) {
+      if (skip[i] || skip[j] || !(tied[i] || tied[j]) || r[i, j] == 0) next
+      ab <- coefs[, i] * coefs[, j]
+      gap <- function(rho) sum(ab * rho^seq_len(n_terms)) - r[i, j]
+      end <- sign(r[i, j]) * max(0.999, abs(r[i, j]))
+      rho <- if (gap(end) * sign(end) <= 0) {
+        end
+      } else {
+        stats::uniroot(gap, sort(c(0, end)), tol = 1e-6)$root
+      }
+      r[i, j] <- r[j, i] <- rho
+    }
+  }
+  r
+}
+
+# Hermite coefficients 1 to `n_terms` of the step function that turns a standard
+# normal into the scores `z`, scaled by the standard deviation of `z`.
+.step_hermite <- function(z, n_terms) {
+  s <- sort(unique(z))
+  size <- tabulate(match(z, s), length(s))
+  cut <- stats::qnorm(cumsum(size)[-length(s)] / length(z))
+  weight <- diff(s) * stats::dnorm(cut) / sqrt(mean((z - mean(z))^2))
+  # Normalised Hermite polynomials at the cuts, by their recurrence.
+  before <- 0
+  now <- rep(1, length(cut))
+  out <- numeric(n_terms)
+  for (k in seq_len(n_terms)) {
+    out[k] <- sum(weight * now) / sqrt(k)
+    after <- (cut * now - sqrt(k - 1) * before) / sqrt(k)
+    before <- now
+    now <- after
+  }
+  out
 }
