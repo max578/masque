@@ -227,8 +227,10 @@ and row-level columns, and grained columns are not conditioned on
 treatment when \code{conditional = TRUE}. In local mode the unit values are
 drawn from the original unit values. In collaborate mode a grain with
 fewer than five units is synthesised row by row instead, with a
-\code{masque_grain_small_units} warning, because resampling that few real
-values would disclose them. Each grain is recorded on the recipe
+\code{masque_grain_small_units} warning. That does not hide the values: the
+clone still shows the few real ones, and \code{\link[=audit_mask]{audit_mask()}} grades a scrambled
+column of that kind medium. Use the action \code{noise} or \code{drop} to hide them.
+Each grain is recorded on the recipe
 (\code{grain}) with a line in its warnings. \code{FALSE} synthesises every column
 row by row, as masque 0.15 did; detected grains are still recorded.
 Coordinates declared to \code{coords}, \code{events} columns and linked columns

@@ -144,6 +144,11 @@ clone made with 0.18.0 or earlier, make a new one.
   original table was refused.
 * A factor that has `NA` as a level, as `addNA()` makes, no longer stops
   `mask()`, `mask_set()`, `clean_table()` and `conform_table()`.
+* The `masque_grain_small_units` warning is now true. It said that a value
+  shared by all rows of a site, such as rainfall, was protected when a
+  collaborate clone had fewer than five sites. The clone shows such values. The
+  warning says so, `audit_mask()` grades the column medium, and the action
+  `noise` or `drop` hides them.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to

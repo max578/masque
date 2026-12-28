@@ -100,8 +100,8 @@
 }
 
 # Internal: mark each grain group "unit" or "row" (grain = FALSE, or a small
-# grain in a shareable mode that would resample real values, with a warning);
-# returns the groups and recipe lines.
+# grain in a shareable mode, with a warning); returns the groups and recipe
+# lines.
 .resolve_grain <- function(groups, grain, mode, roles = NULL) {
   lines <- character()
   for (i in seq_along(groups)) {
@@ -126,12 +126,21 @@
       msg <- sprintf(
         paste0(
           "%s %s constant within %s, which has %d units with a value, fewer than %d: ",
-          "resampling that few real values would disclose them, so %s ",
-          "synthesised row by row and the clone does not keep that grain."
+          "%s synthesised row by row and the clone does not keep that grain."
         ),
         cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_observed,
         .MIN_STRATUM, if (length(g$cols) > 1L) "they were" else "it was"
       )
+      shown <- g$cols[roles$action[match(g$cols, roles$col)] == "scramble"]
+      if (length(shown)) {
+        msg <- paste0(msg, sprintf(
+          paste0(
+            " The clone still shows the few real values of %s. Use the action ",
+            "\"noise\" or \"drop\" to hide them."
+          ),
+          paste(shown, collapse = ", ")
+        ))
+      }
       warning(warningCondition(msg, class = "masque_grain_small_units"))
       lines <- c(lines, msg)
     } else {

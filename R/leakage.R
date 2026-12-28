@@ -125,6 +125,12 @@
 
     na_pct <- 100 * sum(is.na(x)) / n
 
+    few_units <- identical(action, "scramble") && any(vapply(
+      row_grain, function(g) {
+        col %in% g$cols && (g$n_observed %||% g$n_units) < .MIN_STRATUM
+      }, logical(1L)
+    ))
+
     is_coarsened <- col %in% coarsened
     leakage_class <- .classify_leakage(
       role = role, kind = kind, action = action, pii = pii, mode = mode,
@@ -138,7 +144,7 @@
       by_excess = by_excess, grained = is_grained,
       allow_kept_outcome = allow_kept_outcome,
       value_set_pct = if (is.null(value_set)) NA_real_ else value_set$pct,
-      row_track = row_track
+      row_track = row_track, few_units = few_units
     )
 
     notes <- .audit_notes(
@@ -148,6 +154,7 @@
       two_valued = two_valued || by_excess,
       allow_kept_outcome = allow_kept_outcome,
       row_grain = Filter(function(g) col %in% g$cols, row_grain),
+      few_units = few_units,
       value_set = value_set, linked = col %in% linked,
       event = if (col %in% unlist(lapply(events, `[[`, "status"))) {
         "status"
@@ -736,7 +743,7 @@
   same_row_excess = NA_real_, same_row_sd = NA_real_, two_valued = FALSE,
   linked = FALSE, by_excess = FALSE, grained = FALSE,
   allow_kept_outcome = FALSE, value_set_pct = NA_real_,
-  row_track = list(all = NA_real_, within = NA_real_)
+  row_track = list(all = NA_real_, within = NA_real_), few_units = FALSE
 ) {
   # `collab` covers null mode too: both clones are meant to leave the owner,
   # so "collaborate" in the rules below means either.
@@ -834,6 +841,12 @@
     return("medium")
   }
 
+  # 5e. Fewer than five unit values, spread over the rows: each can be read from
+  #     the clone. MEDIUM, since three or four sites is an ordinary series.
+  if (collab && isTRUE(few_units)) {
+    return("medium")
+  }
+
   # 6. Non-design column kept as-is in collaborate mode: MEDIUM. Design
   #    columns are exempt, since keeping them is the point of the package.
   if (collab && !is.na(action) && action == "keep" && role != "design" &&
@@ -848,6 +861,7 @@
                          leakage_class, exact_match_pct, freq_min,
                          coarsened = FALSE, same = NULL, two_valued = FALSE,
                          allow_kept_outcome = FALSE, row_grain = list(),
+                         few_units = FALSE,
                          value_set = NULL, linked = FALSE, event = NULL) {
   collab <- .shareable_mode(mode)
   bits <- character()
@@ -890,6 +904,7 @@
       paste(g$unit, collapse = ":"), g$reason
     ))
   }
+  if (few_units) bits <- c(bits, "its few real values can be read from the clone")
   if (alias_status == "passthrough" &&
     (role == "date" || kind %in% c("date", "datetime")) &&
     (is.na(action) || action == "scramble")) {

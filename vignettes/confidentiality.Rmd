@@ -550,10 +550,11 @@ lost. Grained columns are not conditioned on treatment when
 In the default mode each unit gets one independent draw. In local mode the unit
 values are drawn from the real unit values. In collaborate mode they are
 jittered, and a grain with fewer than five units is synthesised row by
-row instead, with a `masque_grain_small_units` warning, because
-resampling so few real values would disclose them. The audit then notes
-that the clone does not keep that grain. `grain = FALSE` synthesises
-every column row by row.
+row instead, with a `masque_grain_small_units` warning. The clone then does not
+keep that grain. It still shows the few real values: the rainfall of four sites
+can be read from a collaborate clone. `audit_mask()` grades such a column
+medium. Give it the action `noise` or `drop` to hide the values. `grain = FALSE`
+synthesises every column row by row.
 
 ### Time-to-event outcomes
 
