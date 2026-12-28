@@ -35,9 +35,12 @@ link_roles <- function(tabs, mode) {
 test_that("apply_recipe keeps a linked key the roles mark drop", {
   tabs <- link_set()
   for (mode in c("local", "collaborate")) {
-    m <- mask_set(
-      tabs, roles = link_roles(tabs, mode), mode = mode, seed = 1,
-      quiet = TRUE, links = "plot_id"
+    expect_warning(
+      m <- mask_set(
+        tabs, roles = link_roles(tabs, mode), mode = mode, seed = 1,
+        quiet = TRUE, links = "plot_id"
+      ),
+      class = "masque_link_overrides_drop"
     )
     syn <- synthetic(m)
     expect_true("plot_id" %in% names(syn$quality), info = mode)
@@ -64,9 +67,12 @@ test_that("apply_recipe keeps a linked key the roles mark drop", {
 
 test_that("the bundle records a linked key as retained", {
   tabs <- link_set()
-  m <- mask_set(
-    tabs, roles = link_roles(tabs, "collaborate"), mode = "collaborate",
-    seed = 1, quiet = TRUE, links = "plot_id"
+  expect_warning(
+    m <- mask_set(
+      tabs, roles = link_roles(tabs, "collaborate"), mode = "collaborate",
+      seed = 1, quiet = TRUE, links = "plot_id"
+    ),
+    class = "masque_link_overrides_drop"
   )
   for (nm in names(tabs)) {
     r <- recipe(m)@recipes[[nm]]@roles
