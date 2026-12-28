@@ -106,7 +106,10 @@ field in \code{by} to move them together.
 values as one site, for the case where a site's recorded coordinates differ
 slightly between rows. Where such a group holds more than one distinct
 input coordinate, the group's row-weighted centroid is used and the
-consolidation is reported.
+consolidation is reported. Where one recorded position falls in more than
+one group, for example with \code{by = "plot"} or one position repeated over
+years, the groups move on their own and their mean lies near the position.
+A \code{masque_geo_ungrouped} warning then says so.
 \item \code{by = FALSE} displaces every row independently, as versions before 0.10.0
 did, and warns if the input carries repeated coordinate pairs. The draw
 follows the row's position, so shuffled rows move differently.
@@ -164,7 +167,9 @@ Choose the unit carefully. It is the finest grouping that denotes \strong{one
 physical place at one time}. For a multi-year trial series that is location
 by year, not location alone: trials at one named location in different
 seasons usually sit in different paddocks, and one displacement for all of
-them would misplace every season but one.
+them would misplace every season but one. Where the table gives one position
+for all the seasons of a location, use the location, since the seasons would
+otherwise average back to it.
 }
 
 \section{Choosing the magnitude}{

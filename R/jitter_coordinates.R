@@ -36,7 +36,10 @@
 #'   values as one site, for the case where a site's recorded coordinates differ
 #'   slightly between rows. Where such a group holds more than one distinct
 #'   input coordinate, the group's row-weighted centroid is used and the
-#'   consolidation is reported.
+#'   consolidation is reported. Where one recorded position falls in more than
+#'   one group, for example with `by = "plot"` or one position repeated over
+#'   years, the groups move on their own and their mean lies near the position.
+#'   A `masque_geo_ungrouped` warning then says so.
 #' - `by = FALSE` displaces every row independently, as versions before 0.10.0
 #'   did, and warns if the input carries repeated coordinate pairs. The draw
 #'   follows the row's position, so shuffled rows move differently.
@@ -91,7 +94,9 @@
 #' physical place at one time**. For a multi-year trial series that is location
 #' by year, not location alone: trials at one named location in different
 #' seasons usually sit in different paddocks, and one displacement for all of
-#' them would misplace every season but one.
+#' them would misplace every season but one. Where the table gives one position
+#' for all the seasons of a location, use the location, since the seasons would
+#' otherwise average back to it.
 #'
 #' @section Choosing the magnitude:
 #'
@@ -274,6 +279,24 @@ jitter_coordinates <- function(df, lat_col, lon_col,
         "together, or name the site columns with {.arg by}."
       )
     ), class = "masque_geo_ungrouped")
+  }
+
+  if (identical(grouping$mode, "column")) {
+    groups_at <- unique(data.frame(p = pair_key, g = site_key))$p
+    n_split <- length(unique(groups_at[duplicated(groups_at)]))
+    if (n_split) {
+      cli::cli_warn(c(
+        paste0(
+          "{n_split} recorded position{?s} fall{?s/} in more than one group ",
+          "of {.arg by}."
+        ),
+        x = paste0(
+          "Each group is displaced on its own, so the real position can be ",
+          "recovered by averaging the groups."
+        ),
+        i = "Name a coarser unit in {.arg by}, or use {.code by = NULL}."
+      ), class = "masque_geo_ungrouped")
+    }
   }
 
   # One source coordinate per site. In column mode a site whose rows disagree

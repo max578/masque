@@ -891,7 +891,9 @@ time, so for a multi-year trial series it is location by year rather than
 location alone, because trials at one named location in different seasons
 legitimately sit in different paddocks. Each year at the same farm is then
 a separate draw, and averaging them narrows the area, so a long series at
-one farm needs a wider donut or one unit per farm.
+one farm needs a wider donut or one unit per farm. Where one recorded
+position falls in several groups, the average leads back to that position,
+and a `masque_geo_ungrouped` warning says so.
 
 A site that cannot be placed on land within `max_tries` re-draws is set to
 `NA` on both axes, with a warning. `masque` does not emit a true

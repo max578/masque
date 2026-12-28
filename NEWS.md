@@ -87,6 +87,9 @@ clone made with 0.18.0 or earlier, make a new one.
 
 ## Bug fixes
 
+* `jitter_coordinates()` and `coords` warn when one recorded position falls in
+  more than one group of `by`, as with `by = "plot"`. The groups move on their
+  own, so averaging them can give the real position back.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
