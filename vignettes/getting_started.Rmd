@@ -123,7 +123,7 @@ default is `"null"`, described above. Two other modes keep more:
 * `"collaborate"` is for a clone shared with someone else. It simulates
   numerics as `"local"` does and jitters them, replaces treatment and
   categorical covariate labels with codes (design labels stay, apart from
-  a detected environment), drops identifiers and free text, and runs the
+  those of a site, a trial or a detected environment), drops identifiers and free text, and runs the
   leakage audit (`audit_mask()`, which grades each column HIGH, medium or
   low) when the clone is made.
 
@@ -520,6 +520,11 @@ confidence becomes a `design` column in the plan:
   where they were. The recipe turns the codes back into the real labels.
 * Local mode keeps environment values byte-identical.
 
+When it is unsure about a farm or region column, collaborate mode codes the
+labels and shuffles them between rows, as for any covariate, and warns. The
+call in the warning confirms the column, which is then coded in place. A
+column named `site`, `trial` or `env` is always coded in place there.
+
 A numeric environment such as `year` stays at `keep` unless it is converted
 to a factor, as above. The
 toy's `env` column is categorical:
@@ -561,7 +566,7 @@ layout and the links between tables, and only a coarse summary of the real
 yields. It still discloses the exact design and treatment allocation, and
 any numeric environment such as `year` unless it is converted first. The statistician can write and run a full pipeline on it without
 seeing the real genotype names or yields. A collaborate clone adds the correlations between numeric columns, at the
-cost of real design labels and numerics within a measurement step of
+cost of real labels in design columns such as block and numerics within a measurement step of
 observed values, and `conditional = TRUE` adds the treatment effect. `handover()` writes the clone, its plan and its data
 card to a folder for the collaborator. How the
 finished pipeline runs on the real data is covered in *Recipe anatomy and

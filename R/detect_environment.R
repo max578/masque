@@ -399,10 +399,10 @@ GROUP_MAX_SHARED_FRACTION <- 0.05
   }, character(1L))
   defaults <- list(
     action_local = vapply(seq_len(nrow(rec)), function(i) {
-      .default_action(rec$role[i], kinds[i], "local")
+      .default_action(rec$role[i], kinds[i], "local", col = rec$col[i])
     }, character(1L)),
     action_collaborate = vapply(seq_len(nrow(rec)), function(i) {
-      .default_action(rec$role[i], kinds[i], "collaborate")
+      .default_action(rec$role[i], kinds[i], "collaborate", col = rec$col[i])
     }, character(1L)),
     confidence = rep("legacy_rule", nrow(rec)),
     source = rep("design_rule", nrow(rec)),
@@ -425,10 +425,12 @@ GROUP_MAX_SHARED_FRACTION <- 0.05
   }
   kinds <- vapply(.cols(df, cols), col_kind, character(1L))
   categorical <- kinds %in% .categorical_kinds()
-  # `preserve_only`: a suspected environment is kept unchanged in both modes;
-  # only a high-confidence environment is aliased in collaborate mode.
+  # `preserve_only`: a suspected environment has no more than the default of its
+  # name. Collaborate mode does not apply a "keep" to its labels unasked.
   action_collaborate <- if (preserve_only) {
-    rep("keep", length(cols))
+    vapply(seq_along(cols), function(i) {
+      .default_action("design", kinds[i], "collaborate", col = cols[i])
+    }, character(1L))
   } else {
     ifelse(categorical, "alias", "keep")
   }
@@ -479,7 +481,7 @@ GROUP_MAX_SHARED_FRACTION <- 0.05
     out <- .merge_environment_recommendations(
       out, df, candidate_cols, "ambiguous", TRUE,
       paste0(
-        "Competing environment candidates preserved as design/keep; ",
+        "Competing environment candidates; ",
         "pass `env =` to choose the environment basis."
       ),
       preserve_only = TRUE
@@ -510,8 +512,8 @@ GROUP_MAX_SHARED_FRACTION <- 0.05
     out <- .merge_environment_recommendations(
       out, df, candidate$cols, candidate$confidence, TRUE,
       paste0(
-        "Suspected environment preserved as design/keep pending explicit ",
-        "review; pass `env =` to enable environment-aware masking."
+        "Suspected environment, for explicit review; ",
+        "pass `env =` to enable environment-aware masking."
       ),
       preserve_only = TRUE
     )

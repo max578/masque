@@ -535,7 +535,9 @@ mask <- function(df,
       # The printed call has to name the column as the owner's table does.
       cols <- given_cols[match(w$cols, roles$col)]
       if (!identical(cols, w$cols)) {
-        .warn_detected_not_applied(cols, w$suggested, mode)
+        .warn_detected_not_applied(
+          cols, w$suggested, mode, actions = w$actions
+        )
         invokeRestart("muffleWarning")
       }
     }

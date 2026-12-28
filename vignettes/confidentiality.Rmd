@@ -86,7 +86,7 @@ audit run at mask time:
 
 | Knob | `mode = "null"` (default) | `mode = "local"` | `mode = "collaborate"` |
 |---|---|---|---|
-| Design columns | structure exact; categorical labels coded (`<col>_D001`), numeric columns kept | kept | kept; a categorical environment detected with high confidence is aliased |
+| Design columns | structure exact; categorical labels coded (`<col>_D001`), numeric columns kept | kept | kept; the labels of a site, trial or environment column, by its name or detected with high confidence, are aliased |
 | Treatment labels, numeric doses included, once the column has the role `treatment` | aliased (`trt_001`) | kept | aliased (`trt_001`) |
 | Categorical covariate labels | drawn uniformly over the levels, coded (`<col>_L001`) | kept | aliased (`<col>_L001`) |
 | Numeric outcomes and covariates | drawn independently from a piecewise-linear curve through the 1st percentile, the deciles and the 99th percentile, so every draw lies between the 1st and 99th percentiles; whole numbers stay whole, and rounding can take one just outside; a column with fewer than 12 distinct finite values takes the standard draw | Gaussian copula with empirical-quantile marginals (may emit observed values) | the same, plus within-resolution jitter, with whole numbers stochastically rounded. A value can fall up to half a measurement step outside the observed range, and a whole number up to one full step, so a column whose minimum is 0 can show -1. A conditional clone can go further, because it adds level effects after the draw |
@@ -180,12 +180,12 @@ both.
 
 ### Hiding design labels
 
-The default mode already codes categorical design labels. In local and
-collaborate mode design columns are byte-identical, apart from a detected
-environment in collaborate mode, which preserves the experimental layout
-exactly, labels included. A publicly registered trial layout is a
-fingerprint. To keep the structure but hide the site or block *labels* in
-those modes, set a design column's action to `alias`:
+The default mode already codes categorical design labels. Collaborate mode
+codes the labels of a column named as a site, trial or environment, and of an
+environment it detects with high confidence. The other design columns, and all
+of them in local mode, are byte-identical, labels included. A publicly
+registered trial layout is a fingerprint. To keep the structure but hide the
+site or block *labels* of any design column, set its action to `alias`:
 
 ```{r design-alias}
 df <- data.frame(
@@ -193,9 +193,9 @@ df <- data.frame(
   rep = rep(seq_len(3L), 6L),
   yield = rnorm(18L)
 )
-plan <- propose_roles(df, mode = "collaborate", detect = FALSE)
+plan <- propose_roles(df, mode = "local", detect = FALSE)
 plan <- set_role(plan, "site", role = "design", action = "alias")
-s <- synthetic(mask(df, plan, mode = "collaborate", seed = 1L))
+s <- synthetic(mask(df, plan, mode = "local", seed = 1L))
 site_names_gone <- !any(as.character(s$site) %in% as.character(df$site))
 site_names_gone
 knitr::kable(
@@ -932,7 +932,7 @@ coordinate kept with its real values would be HIGH.
 
 `synthesise_geospatial()` instead re-anchors points around fake centroids
 you supply for each region. The region column must keep its real labels, so
-set its action to `keep` in a default clone.
+set its action to `keep` in a default or collaborate clone.
 
 **How far to displace.** The right magnitude is not a constant. It is
 calibrated to the density of the entities being protected, so that the

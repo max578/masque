@@ -278,7 +278,7 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
     # Dropped for its personal name, which holds in every mode.
     if (roles$action[i] == "drop" && personal[i]) next
     kind_i <- if ("kind" %in% names(roles)) roles$kind[i] else "other"
-    new_a <- .default_action(roles$role[i], kind_i, mode)
+    new_a <- .default_action(roles$role[i], kind_i, mode, col = col_i)
     roles$action[i] <- new_a
     pa[[col_i]] <- new_a
   }
@@ -335,13 +335,22 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
 }
 
 # The recommendations applied under the rules of `mode`. A proposal made in null
-# or collaborate mode has given its warnings already.
+# or collaborate mode has warned already about the roles it held back.
 .redo_detected <- function(roles, detected, mode, proposed_mode) {
   if (!"notes" %in% names(roles)) roles$notes <- ""
+  held <- detected$col[detected$now_role == detected$was_role]
   roles <- withCallingHandlers(
     .overlay_recommended_roles(roles, detected, mode),
     masque_detected_role_not_applied = function(w) {
-      if (.shareable_mode(proposed_mode)) invokeRestart("muffleWarning")
+      if (!.shareable_mode(proposed_mode)) return()
+      # Null mode applies a design role that collaborate mode holds back.
+      new <- !w$cols %in% held
+      if (any(new)) {
+        .warn_detected_not_applied(
+          w$cols[new], w$suggested[new], mode, actions = w$actions[new]
+        )
+      }
+      invokeRestart("muffleWarning")
     }
   )
   if (!.shareable_mode(proposed_mode)) {

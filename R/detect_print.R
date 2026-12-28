@@ -128,9 +128,10 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       ]
       if (length(retained) > 0L) {
         cli::cli_alert_warning(paste0(
-          "Collaborate mode retains the environment values of: ",
+          "Review before a collaborate clone: ",
           .cli_literal(paste(retained, collapse = ", ")),
-          "; review disclosure."
+          ". A number, a year or a season keeps its values. Other labels are ",
+          "coded and their rows shuffled until you confirm the role."
         ))
       }
       held <- x@recommended_roles$col[

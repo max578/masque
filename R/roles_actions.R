@@ -91,9 +91,9 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
   } else if (!is.null(role) && "action" %in% names(roles)) {
     kind <- if ("kind" %in% names(roles)) roles$kind[idx] else
       rep("other", length(idx))
-    new_actions <- vapply(
-      kind, function(k) .default_action(role, k, mode), character(1L)
-    )
+    new_actions <- vapply(seq_along(cols), function(i) {
+      .default_action(role, kind[i], mode, col = cols[i])
+    }, character(1L))
     roles$action[idx] <- new_actions
     # A re-roled column keeps tracking its (new) default.
     if (!is.null(pa)) {
@@ -194,14 +194,21 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
 }
 
 # Per-mode default action for a (role, kind) pair, used by propose_roles(),
-# set_role(), the v1 upgrade and NA-action resolution.
-.default_action <- function(role, kind, mode) {
+# set_role(), the v1 upgrade and NA-action resolution. The name `col` matters
+# for the labels of a site or trial, which collaborate mode codes.
+.default_action <- function(role, kind, mode, col = "") {
   if (identical(mode, "null")) {
     return(.default_action_null(role, kind))
   }
   collab <- identical(mode, "collaborate")
   switch(role,
-    design = "keep",
+    design = {
+      if (collab && kind %in% c("factor", "character") && .is_place_name(col)) {
+        "alias"
+      } else {
+        "keep"
+      }
+    },
     treatment = {
       if (collab && kind %in% c(.categorical_kinds(), .numeric_kinds())) {
         "alias"
@@ -392,7 +399,7 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
     pinned[i] <- r %in% c("keep", "ignore")
     if (r %in% c("design", "treatment", "outcome")) {
       role2[i] <- r
-      action2[i] <- .default_action(r, k, mode)
+      action2[i] <- .default_action(r, k, mode, col = roles$col[i])
     } else if (r == "covariate") {
       role2[i] <- if (k %in% .date_kinds()) "date" else "covariate"
       action2[i] <- .default_action(role2[i], k, mode)
@@ -450,7 +457,9 @@ set_role <- function(roles, cols, role = NULL, action = NULL) {
   nas <- which(is.na(roles$action))
   for (i in nas) {
     kind <- if ("kind" %in% names(roles)) roles$kind[i] else "other"
-    roles$action[i] <- .default_action(roles$role[i], kind, mode)
+    roles$action[i] <- .default_action(
+      roles$role[i], kind, mode, col = roles$col[i]
+    )
   }
   roles
 }

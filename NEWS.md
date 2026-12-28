@@ -6,6 +6,13 @@ clone made with 0.18.0 or earlier, make a new one.
 
 ## Breaking changes
 
+* Collaborate mode hides the real names of places. Text labels in a column named
+  as a site, trial or environment are coded in place. `site` and `trial` could
+  keep their real names with no warning. Use the action `keep` to show them.
+  Another place column, such as `farm` or `region`, that detection is unsure of
+  is coded as an ordinary column, with its rows shuffled. A
+  `masque_detected_role_not_applied` warning gives the call that keeps the
+  layout: `set_role(roles, "farm", role = "design", action = "alias")`.
 * `mask_set()` and `masque()` stop when `alias_names` holds a name that no table
   of a set has, and suggest the right spelling. A misspelt name was ignored, so
   the real column name stayed in the clone. A linked key named there keeps its

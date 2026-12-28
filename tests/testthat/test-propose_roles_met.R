@@ -56,25 +56,28 @@ test_that("numeric environment retention is disclosed in collaborate mode", {
   expect_equal(year_role$action, "keep")
 })
 
-test_that("uncertain candidates are preserved as design/keep, never auto-aliased", {
+test_that("uncertain candidates are held back, and one named `site` is coded", {
   d <- ambiguous_site_fixture()
   roles <- quiet_detection(propose_roles(d, mode = "collaborate"))
   ds <- attr(roles, "design")
 
   expect_true(is.na(ds@is_met))
   expect_equal(ds@scope_label, "uncertain")
-  # A weak or ambiguous environment candidate is preserved as design/keep so a
-  # default mask() cannot silently scramble it, but it is never auto-aliased.
+  # A weak or ambiguous environment is never applied to labels unasked. A
+  # column named as a site has the design role and codes from its name.
   cand <- ds@recommended_roles[
     ds@recommended_roles$col %in% c("site", "location"), , drop = FALSE
   ]
   expect_true(all(cand$auto_apply))
   expect_true(all(cand$role == "design"))
   expect_true(all(cand$action_local == "keep"))
-  expect_true(all(cand$action_collaborate == "keep"))
-  applied <- roles[roles$col %in% c("site", "location"), , drop = FALSE]
-  expect_true(all(applied$role == "design"))
-  expect_true(all(applied$action == "keep"))
+  expect_identical(
+    cand$action_collaborate[match(c("site", "location"), cand$col)],
+    c("alias", "keep")
+  )
+  i <- match(c("site", "location"), roles$col)
+  expect_identical(roles$role[i], c("design", "covariate"))
+  expect_identical(roles$action[i], c("alias", "alias"))
 })
 
 test_that("environment recommendations expose the additive schema", {
@@ -97,7 +100,10 @@ test_that("environment recommendations expose the additive schema", {
   ]
   expect_setequal(ambiguous_env$col, c("site", "location"))
   expect_true(all(ambiguous_env$auto_apply))
-  expect_true(all(ambiguous_env$action_collaborate == "keep"))
+  expect_identical(
+    ambiguous_env$action_collaborate[match(c("site", "location"), ambiguous_env$col)],
+    c("alias", "keep")
+  )
 
   ordinary <- detect_design(iris)
   expect_named(ordinary@recommended_roles, names(.empty_role_recommendations()))

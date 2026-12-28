@@ -112,7 +112,10 @@ collaborate mode.
 \code{range}, \verb{plot(no)?}, \code{site}, \code{site_name}, \code{trial_site},
 \verb{env(ironment)?}, \code{trial}, \code{year}, \code{season}, \code{colrep}, \code{tos}; the
 two-word names also spaced or dotted, as in \verb{Site Name} and
-\code{Site.Name}) -> role \code{design}, action \code{keep}.
+\code{Site.Name}) -> role \code{design}, action \code{keep}. In collaborate mode text
+labels in a column named as a site, trial or environment take \code{alias}:
+each place gets a code and the layout stays. Use
+\code{set_role(roles, "site", action = "keep")} to show the real names.
 \item Treatment-pattern names (\code{treatment}, \code{variety}, \code{cultivar},
 \code{genotype}, \verb{^trt}, and \code{dose} as the whole name) -> role
 \code{treatment}; kept in local mode, aliased in collaborate mode.
@@ -140,7 +143,9 @@ In local mode the suggestions are applied. In null and collaborate mode a
 column whose name is not a design or treatment name keeps its proposed role
 when the suggestion is a treatment or a design column that would be kept,
 because either would leave the column's values, or their pattern over the
-rows, in the clone. The column's note names the suggestion, and a
+rows, in the clone. A farm or region column is such a case in collaborate
+mode when detection is unsure that it is an environment: its labels are coded
+and shuffled between rows until you confirm it. The column's note names the suggestion, and a
 \code{masque_detected_role_not_applied} warning gives the \code{\link[=set_role]{set_role()}} call that
 applies it. \code{\link[=mask_set]{mask_set()}} and \code{\link[=masque]{masque()}} give one such warning for a whole
 set, with the calls for each table. A genotype column called \code{gen} is a common case: confirm it with
@@ -168,9 +173,13 @@ environment labels default to \code{alias}, which preserves row assignment and
 factor codes while hiding the vocabulary. Numeric environment columns default to \code{keep} and
 raise a \code{masque_environment_disclosure} warning for explicit review.
 
-Weak or competing environment candidates never change roles automatically.
-Inspect \code{attr(roles, "design")} and use \code{\link[=set_role]{set_role()}} when domain knowledge
-should override an uncertain result. Preserving environment allocation does
+In collaborate mode a weak or competing environment candidate with labels
+never changes the role of its column. The column is coded as an ordinary
+covariate and its rows are shuffled. The \code{masque_detected_role_not_applied}
+warning gives the call that codes it in place instead, with
+\verb{role = "design", action = "alias"}. State the action, since \code{design} alone
+keeps the real names. In the default mode such a column is coded in place.
+Inspect \code{attr(roles, "design")} for what was found. Preserving environment allocation does
 not imply that synthesised outcomes preserve treatment-by-environment
 effects.
 An explicitly chosen action is pinned and is not overwritten by a later

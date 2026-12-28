@@ -85,7 +85,10 @@
 #'    `range`, `plot(no)?`, `site`, `site_name`, `trial_site`,
 #'    `env(ironment)?`, `trial`, `year`, `season`, `colrep`, `tos`; the
 #'    two-word names also spaced or dotted, as in `Site Name` and
-#'    `Site.Name`) -> role `design`, action `keep`.
+#'    `Site.Name`) -> role `design`, action `keep`. In collaborate mode text
+#'    labels in a column named as a site, trial or environment take `alias`:
+#'    each place gets a code and the layout stays. Use
+#'    `set_role(roles, "site", action = "keep")` to show the real names.
 #' 5. Treatment-pattern names (`treatment`, `variety`, `cultivar`,
 #'    `genotype`, `^trt`, and `dose` as the whole name) -> role
 #'    `treatment`; kept in local mode, aliased in collaborate mode.
@@ -112,7 +115,9 @@
 #' column whose name is not a design or treatment name keeps its proposed role
 #' when the suggestion is a treatment or a design column that would be kept,
 #' because either would leave the column's values, or their pattern over the
-#' rows, in the clone. The column's note names the suggestion, and a
+#' rows, in the clone. A farm or region column is such a case in collaborate
+#' mode when detection is unsure that it is an environment: its labels are coded
+#' and shuffled between rows until you confirm it. The column's note names the suggestion, and a
 #' `masque_detected_role_not_applied` warning gives the [set_role()] call that
 #' applies it. [mask_set()] and [masque()] give one such warning for a whole
 #' set, with the calls for each table. A genotype column called `gen` is a common case: confirm it with
@@ -138,9 +143,13 @@
 #' factor codes while hiding the vocabulary. Numeric environment columns default to `keep` and
 #' raise a `masque_environment_disclosure` warning for explicit review.
 #'
-#' Weak or competing environment candidates never change roles automatically.
-#' Inspect `attr(roles, "design")` and use [set_role()] when domain knowledge
-#' should override an uncertain result. Preserving environment allocation does
+#' In collaborate mode a weak or competing environment candidate with labels
+#' never changes the role of its column. The column is coded as an ordinary
+#' covariate and its rows are shuffled. The `masque_detected_role_not_applied`
+#' warning gives the call that codes it in place instead, with
+#' `role = "design", action = "alias"`. State the action, since `design` alone
+#' keeps the real names. In the default mode such a column is coded in place.
+#' Inspect `attr(roles, "design")` for what was found. Preserving environment allocation does
 #' not imply that synthesised outcomes preserve treatment-by-environment
 #' effects.
 #' An explicitly chosen action is pinned and is not overwritten by a later
@@ -288,7 +297,13 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
       "detect_design suggests %s, not applied in %s mode. (was: %s)",
       rec$role[withheld], mode, roles$notes[idx]
     )
-    .warn_detected_not_applied(cols, rec$role[withheld], mode)
+    .warn_detected_not_applied(
+      cols, rec$role[withheld], mode,
+      actions = ifelse(
+        rec$role[withheld] == "design" &
+          roles$kind[idx] %in% .categorical_kinds(), "alias", ""
+      )
+    )
   }
   roles
 }
@@ -303,12 +318,13 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   if (action_field %in% names(rec)) {
     rec[[action_field]][i]
   } else {
-    .default_action(rec$role[i], kind, mode)
+    .default_action(rec$role[i], kind, mode, col = rec$col[i])
   }
 }
 
-# TRUE when a shareable mode leaves a design rule's role unapplied: a treatment,
-# a kept design column or a held-back role, on a column with no such name.
+# TRUE when a shareable mode leaves a detected role unapplied: a treatment, a
+# kept design column or a held-back role, on a column with no such name. A
+# number or a date suggested as an environment is applied.
 .detected_role_withheld <- function(rec, i, roles, row_idx, mode) {
   if (!.shareable_mode(mode) ||
     !all(c("source", "auto_apply") %in% names(rec))) {
@@ -316,7 +332,8 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   }
   col_i <- rec$col[i]
   role_i <- rec$role[i]
-  if (rec$source[i] != "design_rule" ||
+  place <- rec$source[i] != "design_rule"
+  if ((place && !roles$kind[row_idx] %in% .categorical_kinds()) ||
     matches_pattern(col_i, DESIGN_PATTERN) ||
     matches_pattern(col_i, TREATMENT_PATTERN)) {
     return(FALSE)
@@ -369,7 +386,8 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
       roles_of(nm),
       masque_detected_role_not_applied = function(w) {
         held[[nm]] <<- data.frame(
-          table = nm, col = source_names(nm, w$cols), suggested = w$suggested
+          table = nm, col = source_names(nm, w$cols), suggested = w$suggested,
+          action = w$actions
         )
         invokeRestart("muffleWarning")
       }
@@ -378,26 +396,30 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   if (length(held)) {
     held <- do.call(rbind, held)
     .warn_detected_not_applied(
-      held$col, held$suggested, mode, held$table, supplied
+      held$col, held$suggested, mode, held$table, supplied, held$action
     )
   }
   roles
 }
 
 # Warn that detected roles were left unapplied, with the call applying each.
+# `actions` holds the action a call must state, or "": a design role alone would
+# keep real labels.
 # `tables` gives the table of each column when the call masks a set, and
 # `supplied` says that the owner has the roles tables of the set already.
 .warn_detected_not_applied <- function(cols, suggested, mode, tables = NULL,
-                                       supplied = FALSE) {
+                                       supplied = FALSE, actions = "") {
   in_set <- !is.null(tables)
   target <- if (in_set) {
     sprintf("roles[[%s]]", encodeString(tables, quote = "\""))
   } else {
     "roles"
   }
+  actions <- rep_len(actions, length(cols))
   calls <- sprintf(
-    "set_role(%s, %s, role = \"%s\")",
-    target, encodeString(cols, quote = "\""), suggested
+    "set_role(%s, %s, role = \"%s\"%s)",
+    target, encodeString(cols, quote = "\""), suggested,
+    ifelse(nzchar(actions), sprintf(", action = \"%s\"", actions), "")
   )
   lines <- if (in_set) {
     c(
@@ -417,7 +439,8 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
     ),
     i = paste0(
       "A detected treatment or kept design column leaves its values, or ",
-      "their row-by-row pattern, in the clone."
+      "their row-by-row pattern, in the clone. Until you apply it, the column ",
+      "is masked as an ordinary one and loses its place in the layout."
     ),
     i = if (in_set) {
       paste0(
@@ -432,7 +455,8 @@ propose_roles <- function(df, mode = c("null", "local", "collaborate"),
   warning(warningCondition(
     paste(c(text, paste0("  ", lines)), collapse = "\n"),
     class = "masque_detected_role_not_applied",
-    cols = cols, suggested = suggested, calls = calls, tables = tables
+    cols = cols, suggested = suggested, calls = calls, tables = tables,
+    actions = actions
   ))
 }
 
@@ -520,7 +544,7 @@ classify_one_column <- function(nm, x, mode = "local") {
     }
   } else if (matches_pattern(nm, DESIGN_PATTERN)) {
     role <- "design"
-    action <- .default_action(role, kind, mode)
+    action <- .default_action(role, kind, mode, col = nm)
     notes <- if (identical(action, "alias")) {
       "Design-pattern name -> design (structure exact, labels coded)."
     } else {
@@ -624,6 +648,10 @@ DESIGN_PATTERN <- paste0(
   "^site[ ._]?name$|^trial[ ._]?site$|",
   "^env(ironment)?$|^trial(_?acronym)?$|^year$|^season$|^colrep$|^tos$)"
 )
+# The design names that stand for a place or a trial.
+PLACE_PATTERN <- paste0(
+  "^(site|site[ ._]?name|trial[ ._]?site|env(ironment)?|trial(_?acronym)?)$"
+)
 TREATMENT_PATTERN <- "(treatment|^variety|^cultivar|genotype|^trt|^dose$)"
 OUTCOME_PATTERN <- "(^(grain[ ._]?)?yield([ ._].*)?$|^response$|^outcome$)"
 PII_PATTERN <- paste0(
@@ -657,6 +685,10 @@ LONG_WORD_PATTERN <- "\\blong\\b(?![^[:alnum:]]*term)"
 
 .is_id_name <- function(nm) {
   matches_pattern(nm, ID_PATTERN) | matches_pattern(.name_words(nm), ID_PATTERN)
+}
+
+.is_place_name <- function(nm) {
+  matches_pattern(nm, PLACE_PATTERN)
 }
 
 # Personal data by name, a position included.
