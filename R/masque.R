@@ -492,9 +492,7 @@ masque <- function(input,
     cli::cli_alert_danger(
       "BLOCKED: unresolved HIGH leakage on {flagged}."
     )
-    cli::cli_alert_info(
-      "Next: re-role, alias, or drop each flagged column, then mask again."
-    )
+    cli::cli_alert_info(.high_remedy())
     return(invisible(m))
   }
 

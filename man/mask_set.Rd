@@ -163,6 +163,14 @@ numeric key that repeats in every table is not listed, and neither is a column
 drawn as noise in every table, the default in null mode.
 }
 
+\section{Coordinates}{
+
+
+\code{mask_set()} has no \code{coords} argument, and it stops when a column named as a
+coordinate would be kept. Drop such columns, as \code{\link[=propose_roles]{propose_roles()}} proposes.
+\code{\link[=mask]{mask()}} can coarsen the positions of one table on its own.
+}
+
 \examples{
 tables <- list(
   plots = data.frame(

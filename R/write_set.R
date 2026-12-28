@@ -9,7 +9,8 @@
 #'
 #' In collaborate mode the mask-time audit gates the write: unresolved
 #' HIGH leakage findings refuse the write (nothing is written) until the
-#' flagged columns are re-roled, aliased, or dropped - or the refusal is
+#' flagged columns are dropped or given an action that clears the finding, which
+#' the message names - or the refusal is
 #' explicitly overridden with `allow_high = TRUE`, which raises a
 #' `masque_high_override` warning so the exception stays visible.
 #'

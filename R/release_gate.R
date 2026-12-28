@@ -112,7 +112,7 @@
           "{length(high)} finding{?s}."
         ),
         x = "Flagged: {flagged}.",
-        i = "Re-role, alias, or drop each flagged column, then mask again.",
+        i = .high_remedy(),
         i = paste0(
           "Or pass `allow_high = TRUE` to write anyway after your own ",
           "review - {record}."
@@ -129,6 +129,17 @@
     class = "masque_high_override"
   ))
   invisible(high)
+}
+
+# What clears a HIGH finding, for the refusal and the guided summary.
+.high_remedy <- function() {
+  paste0(
+    "Drop each flagged column with {.code set_role(roles, \"...\", action = ",
+    "\"drop\")}, then mask again. {.val noise} also clears a covariate or an ",
+    "outcome, unless its name suggests personal data or {.arg links} names it. ",
+    "{.val alias} clears a treatment. For a table check in brackets, ",
+    "do this to one or more of its columns."
+  )
 }
 
 # Record an allow_high override in the recipe's warnings; returns the updated

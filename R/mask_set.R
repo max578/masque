@@ -43,6 +43,12 @@
 #' numeric key that repeats in every table is not listed, and neither is a column
 #' drawn as noise in every table, the default in null mode.
 #'
+#' @section Coordinates:
+#'
+#' `mask_set()` has no `coords` argument, and it stops when a column named as a
+#' coordinate would be kept. Drop such columns, as [propose_roles()] proposes.
+#' [mask()] can coarsen the positions of one table on its own.
+#'
 #' @param input A folder path, an `.xlsx` / `.xls` path, or a named list
 #'   of data frames - anything [read_set()] accepts. A list element may also
 #'   be a [conform_table()] result: its cleaning record and conform

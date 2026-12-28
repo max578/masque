@@ -13,6 +13,8 @@ clone made with 0.18.0 or earlier, make a new one.
   is coded as an ordinary column, with its rows shuffled. A
   `masque_detected_role_not_applied` warning gives the call that keeps the
   layout: `set_role(roles, "farm", role = "design", action = "alias")`.
+* `on_land` must be `TRUE`, `FALSE` or a function. Any other value, such as
+  `"yes"`, switched the land test off without a word.
 * `mask_set()` and `masque()` stop when `alias_names` holds a name that no table
   of a set has, and suggest the right spelling. A misspelt name was ignored, so
   the real column name stayed in the clone. A linked key named there keeps its
@@ -149,6 +151,10 @@ clone made with 0.18.0 or earlier, make a new one.
   collaborate clone had fewer than five sites. The clone shows such values. The
   warning says so, `audit_mask()` grades the column medium, and the action
   `noise` or `drop` hides them.
+* Messages give advice that works. The refusal to write a clone says what clears
+  a high grade. A column of fewer than five values is no longer advised to be
+  kept, which shows the values. `mask_set()` no longer advises `coords`, and
+  `mask()` no longer advises `max_tries`, which they do not take.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to

@@ -675,8 +675,10 @@ masque(df, roles = plan, out = out_dir, mode = "collaborate", seed = 1L,
 dir.exists(out_dir)
 ```
 
-Nothing is written. The two flagged columns are named in the message, and the remedy is spelled
-out (re-role, alias, or drop the column, then mask again). A data owner
+Nothing is written. The message names the two flagged columns and what clears
+a finding. `drop` clears any column. The action `noise` also clears the
+one-row label, and does not clear `contact_email`, whose name suggests personal
+data. A data owner
 who has reviewed the findings and still wants to proceed can pass
 `allow_high = TRUE`. The override is itself raised as a classed
 `masque_high_override` warning. `masque(out = )` also records it in the
@@ -824,9 +826,14 @@ coordinate-like name is left at `keep`, `mask()` stops. There are three ways to 
 1. Declare the pair to `coords`, which displaces it. The pair must be a
    latitude and a longitude in decimal degrees. Convert eastings and northings
    first, because `coords` refuses them.
-2. Give the column `drop`, `noise` or `scramble`, which masks it.
+2. Give the column the action `drop`. `noise` and `scramble` run too, but
+   `audit_mask()` grades a column with a coordinate name HIGH, so the clone is
+   not written.
 3. Pass `allow_unmasked_coords = TRUE` after deciding the position is not
    sensitive. The recipe records this, so the decision is visible later.
+
+`mask_set()` takes neither `coords` nor `allow_unmasked_coords`, so drop the
+coordinates of a set.
 
 A column that looks like a coordinate only by the shape of its
 values raises a warning instead of stopping, because that detection is a

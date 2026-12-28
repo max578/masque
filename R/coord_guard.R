@@ -15,12 +15,14 @@
 #'   would otherwise block a legitimate mask.
 #'
 #' Either way the caller can state otherwise, three ways: declare the pair to
-#' `coords` so it is coarsened, give the column a masking action (`drop` or
-#' `scramble`), or pass `allow_unmasked_coords = TRUE` deliberately.
+#' `coords` so it is coarsened, give the column the action `drop`, or pass
+#' `allow_unmasked_coords = TRUE` deliberately. mask_set() has neither argument,
+#' so a set (`in_set`) is told to drop the column.
 #'
 #' @keywords internal
 #' @noRd
-.guard_unmasked_coords <- function(df, roles, coord_cols, allow) {
+.guard_unmasked_coords <- function(df, roles, coord_cols, allow,
+                                   in_set = FALSE) {
   if (!"action" %in% names(roles)) {
     return(invisible(NULL))
   }
@@ -32,6 +34,24 @@
 
   named <- kept[.is_coord_name(kept)]
   shaped <- setdiff(.coordinate_shaped_pairs(df, kept), named)
+
+  if (length(named) && in_set) {
+    cli::cli_abort(c(
+      paste0(
+        "{cli::qty(length(named))}Coordinate column{?s} {.field {named}} ",
+        "would be written unmasked."
+      ),
+      i = paste0(
+        "Remove {cli::qty(length(named))}{?it/them} in the roles of that ",
+        "table: {.code set_role(roles, \"{named[1]}\", action = \"drop\")}."
+      ),
+      i = paste0(
+        "{.fn mask_set} cannot coarsen a position. {.fn mask} can, with ",
+        "{.arg coords}, for a table masked on its own. That clone does not ",
+        "join the set."
+      )
+    ), class = "masque_unmasked_coords")
+  }
 
   if (length(named) && !isTRUE(allow)) {
     # `coords` refuses these: map coordinates by name, or beyond any degree.
@@ -93,8 +113,8 @@
       i = paste0(
         "Detected from the values, not the name, so this may be a false ",
         "alarm. If {cli::qty(length(shaped))}{?it is/they are} coordinates, ",
-        "declare {?it/them} to ",
-        "{.arg coords} or give {?it/them} a masking action."
+        if (!in_set) "declare {?it/them} to {.arg coords} or ",
+        "give {?it/them} the action {.val drop}."
       )
     ), class = "masque_coords_suspected")
   }

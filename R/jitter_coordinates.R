@@ -131,12 +131,13 @@
 #'   displacement that lands in the sea, using [maps::map.where()] (requires the
 #'   `maps` package). A function `function(lon, lat)` returning a logical vector
 #'   supplies your own test (for example an `sf`-based high-resolution
-#'   coastline). `FALSE` applies no constraint. The test conditions the annulus:
+#'   coastline). `FALSE` applies no constraint. Any other value is refused. The test conditions the annulus:
 #'   near a coast the accepted directions are the ones on land, so the mean
 #'   displacement points inland and the median distance can move by kilometres,
 #'   while no point falls inside `min_km`. A site that cannot reach land is
 #'   missing.
-#' @param max_tries Maximum re-draws per site before giving up. Default `100`.
+#' @param max_tries Maximum re-draws per site before giving up. Default `100`,
+#'   which is also what `coords` in [mask()] uses.
 #'   A site that cannot be placed on land is set to `NA` on both axes, with a
 #'   warning: masque never emits the true coordinate as though it were masked.
 #' @param seed Optional integer seed for reproducibility. With `NULL` (default)
@@ -395,8 +396,9 @@ jitter_coordinates <- function(df, lat_col, lon_col,
       ),
       x = "Set to NA on both axes; the true coordinate is not kept.",
       i = paste0(
-        "Increase {.arg max_tries}, widen the radii, or pass a finer ",
-        "{.arg on_land} test."
+        "Widen the radii or pass a finer {.arg on_land} test. ",
+        "{.fn jitter_coordinates} also takes a larger {.arg max_tries}, ",
+        "which {.arg coords} does not."
       )
     ), class = "masque_geo_unplaced")
   }
@@ -526,6 +528,12 @@ jitter_coordinates <- function(df, lat_col, lon_col,
       ))
     }
     return(function(lo, la) !is.na(maps::map.where("world", lo, la)))
+  }
+  if (!isFALSE(on_land)) {
+    cli::cli_abort(
+      "`on_land` must be `TRUE`, `FALSE` or a {.code function(lon, lat)}.",
+      class = c("masque_bad_coords_refusal", "orchestra_refusal")
+    )
   }
   function(lo, la) rep(TRUE, length(lo))
 }

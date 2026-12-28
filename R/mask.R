@@ -298,9 +298,12 @@
 #'   name says coordinate (`gps`, `lat`, `lon`, `easting`, ...) would be
 #'   written through unmasked, and warns when a column detected only by the
 #'   shape of its values would be. State otherwise by declaring a pair in
-#'   decimal degrees to `coords` (coarsened), giving the column a masking action (`drop` or
-#'   `scramble`), or -- having decided the coordinate is not sensitive --
-#'   setting this to `TRUE`, which is recorded on the recipe.
+#'   decimal degrees to `coords` (coarsened), giving the column the action
+#'   `drop`, or -- having decided the coordinate is not sensitive --
+#'   setting this to `TRUE`, which is recorded on the recipe. With `scramble` or
+#'   `noise` the call runs, but [audit_mask()] grades a column with a coordinate
+#'   name HIGH and the clone is not written. [mask_set()] takes neither `coords`
+#'   nor this argument: drop the columns there.
 #' @param allow_kept_outcome Single logical. In collaborate mode an outcome
 #'   with the action `keep` carries its real values beside the re-simulated
 #'   columns, so [audit_mask()] grades it HIGH and the collaborate write gate
@@ -416,6 +419,9 @@ mask <- function(df,
     if (missing(grain)) grain <- plan@grain
     if (missing(alias_names)) alias_names <- plan@alias_names
   }
+
+  # Only mask_set() passes a cleaning record.
+  in_set <- !is.null(.cleaning)
 
   # A conformance object carries its own cleaning and the judged decisions;
   # both go on the recipe so apply_recipe() can replay them.
@@ -566,7 +572,9 @@ mask <- function(df,
       class = c("masque_bad_allow_unmasked_coords_refusal", "orchestra_refusal")
     )
   }
-  .guard_unmasked_coords(df, roles, coord_cols, allow_unmasked_coords)
+  .guard_unmasked_coords(
+    df, roles, coord_cols, allow_unmasked_coords, in_set = in_set
+  )
   if (!is.logical(allow_kept_outcome) || length(allow_kept_outcome) != 1L ||
     is.na(allow_kept_outcome)) {
     cli::cli_abort(
@@ -1222,8 +1230,9 @@ mask <- function(df,
         "so a clone meant to be shared would disclose them."
       ),
       i = paste0(
-        "Keep, alias or drop {cli::qty(length(resim))}{?that column/those ",
-        "columns}, or mask a table that holds more of them."
+        "Drop {cli::qty(length(resim))}{?that column/those columns}, or mask ",
+        "a table that holds more values. `alias` hides labels, not numbers. ",
+        "`keep` would show {?its/their} real values."
       )
     ), class = c("masque_too_few_rows_refusal", "orchestra_refusal"))
   }

@@ -45,13 +45,14 @@ most \code{max_km}, to within 0.1 per cent.}
 displacement that lands in the sea, using \code{\link[maps:map.where]{maps::map.where()}} (requires the
 \code{maps} package). A function \verb{function(lon, lat)} returning a logical vector
 supplies your own test (for example an \code{sf}-based high-resolution
-coastline). \code{FALSE} applies no constraint. The test conditions the annulus:
+coastline). \code{FALSE} applies no constraint. Any other value is refused. The test conditions the annulus:
 near a coast the accepted directions are the ones on land, so the mean
 displacement points inland and the median distance can move by kilometres,
 while no point falls inside \code{min_km}. A site that cannot reach land is
 missing.}
 
-\item{max_tries}{Maximum re-draws per site before giving up. Default \code{100}.
+\item{max_tries}{Maximum re-draws per site before giving up. Default \code{100},
+which is also what \code{coords} in \code{\link[=mask]{mask()}} uses.
 A site that cannot be placed on land is set to \code{NA} on both axes, with a
 warning: masque never emits the true coordinate as though it were masked.}
 

@@ -241,9 +241,12 @@ a real coordinate, so by default \code{mask()} \strong{stops} when a column whos
 name says coordinate (\code{gps}, \code{lat}, \code{lon}, \code{easting}, ...) would be
 written through unmasked, and warns when a column detected only by the
 shape of its values would be. State otherwise by declaring a pair in
-decimal degrees to \code{coords} (coarsened), giving the column a masking action (\code{drop} or
-\code{scramble}), or -- having decided the coordinate is not sensitive --
-setting this to \code{TRUE}, which is recorded on the recipe.}
+decimal degrees to \code{coords} (coarsened), giving the column the action
+\code{drop}, or -- having decided the coordinate is not sensitive --
+setting this to \code{TRUE}, which is recorded on the recipe. With \code{scramble} or
+\code{noise} the call runs, but \code{\link[=audit_mask]{audit_mask()}} grades a column with a coordinate
+name HIGH and the clone is not written. \code{\link[=mask_set]{mask_set()}} takes neither \code{coords}
+nor this argument: drop the columns there.}
 
 \item{allow_kept_outcome}{Single logical. In collaborate mode an outcome
 with the action \code{keep} carries its real values beside the re-simulated
