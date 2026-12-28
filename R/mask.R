@@ -243,7 +243,7 @@
 #'   status columns listed in the order the events occur; pass several specs
 #'   as a list. Every column must have role `outcome` and action `scramble` or
 #'   `noise`, times must be numeric and in order in `df`, status columns must hold
-#'   whole-numbered codes, and none may be missing. The times are turned into
+#'   whole-numbered codes, and none may be missing or infinite. The times are turned into
 #'   gaps between successive events, the rows' status patterns are permuted
 #'   (within treatment when `conditional = TRUE`), and scrambled gaps are
 #'   re-simulated within each status pattern by the empirical copula, then

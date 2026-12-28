@@ -27,7 +27,7 @@
 }
 
 # Validate one spec: columns present, outcome role, whole-numbered statuses,
-# no missing values, and times in order in the original.
+# no missing or infinite values, and times in order in the original.
 .check_event_spec <- function(spec, df, roles) {
   if (!is.list(spec) || is.null(spec$time) || is.null(spec$status)) {
     .events_refuse("Each `events` spec needs `time` and `status` column names.")
@@ -73,6 +73,18 @@
       i = paste0(
         "Gaps cannot be rebuilt across a missing time; complete or drop ",
         "those rows first."
+      )
+    ))
+  }
+  is_inf <- cols[vapply(.cols(df, cols), function(x) {
+    any(is.infinite(x))
+  }, logical(1))]
+  if (length(is_inf)) {
+    .events_refuse(c(
+      "Event column{?s} {.field {is_inf}} hold{?s/} infinite values.",
+      i = paste0(
+        "For an event that did not happen, give the last time the row was ",
+        "seen, with a status of 0."
       )
     ))
   }

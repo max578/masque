@@ -94,7 +94,7 @@ clone made with 0.18.0 or earlier, make a new one.
   of each gap between events, as other noise columns are. They were resampled,
   so about three quarters of the clone's times were real follow-up times, and
   the longest one often among them. The times stay in order and the count of
-  each status pattern stays exact.
+  each status pattern stays exact. An infinite time or status is refused.
 * A numeric or date noise column with fewer than 12 distinct values takes the
   standard draw, which ignores the values, with the
   `masque_noise_small_sample` warning. In 0.18.0 a long column of a few
