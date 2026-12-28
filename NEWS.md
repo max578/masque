@@ -70,14 +70,15 @@ clone made with 0.18.0 or earlier, make a new one.
   stratum is drawn from the whole column, with a `masque_conditional_sparse`
   warning.
 * `audit_mask()` finds real rows in a collaborate clone whose numbers were
-  jittered. It could report none where nearly all were real, as with one yield
-  recorded in three units, or a yes/no column beside a precise measurement that
-  it largely decides. Such a clone is now graded high and not written. On a
-  table of a few dozen rows the grade can differ from seed to seed. Do not
-  search for a seed that passes. Where few different rows are possible, as with
-  six yes/no columns, a fresh sample repeats real rows too, and the whole-row
-  check stops at medium. The same-row check can still refuse a clone of three or more strongly
-  related yes/no columns.
+  jittered, as with one yield recorded in three units, or a yes/no column beside
+  a precise measurement that it largely decides. Such a clone is now graded high
+  and not written, also when real rows occur more than once. Real rows that land
+  on another site do not count, so with many sites it can still pass. On a table
+  of a few dozen rows the grade can differ from seed to seed. Do not search for a
+  seed that passes. The whole-row check stops at medium where few different rows
+  are possible, as with six yes/no columns, since a fresh sample repeats real
+  rows too. The same-row check can still refuse a clone of three or more
+  strongly related yes/no columns.
 * An ordered factor is unordered in a default clone, as it already was after
   `apply_recipe()`, so a model has the same terms on both tables. Its codes are
   given out at random, so their order meant nothing. Comparisons such as

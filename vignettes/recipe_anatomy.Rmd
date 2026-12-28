@@ -73,7 +73,8 @@ A recipe holds:
   drawn when no seed was given. Passed back as `seed`, either one repeats the
   clone and its alias maps, so keep it as private as the maps. A key does so
   in every session. An integer needs one that sorts text the same way, where
-  labels mix case or hold punctuation.
+  labels mix case or hold punctuation. Factor levels are part of the table: give
+  them in a fixed order, since `factor()` sorts them as the session does.
 - `roles`: each column's role and action, with the original column names and
   each column's range or number of levels.
 - `conditional`, `ladder`, `conditioning_cols`, `conditioning_used`,

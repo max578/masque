@@ -694,8 +694,14 @@ HIGH table-level finding blocks the writers as a column finding does. Two
 kinds of table give a collaborate clone made largely of real rows, which is
 refused: numeric columns computed from one another, such as one yield in three
 units, and a yes/no column beside a precise measurement that it largely
-decides. Keep one of the columns, give one the action `noise`, or use the
-default mode.
+decides. Two closely related measurements recorded to few digits can be refused
+too. Keep one of the columns, give one the action `noise`, or use the default
+mode.
+
+The whole-row check reads the design columns too. In a table with many sites, a
+real set of three yields that lands on another site does not count, so such a
+clone can grade medium and be written. Look for columns computed from one
+another before you share a clone.
 
 An outcome left at `keep` in the default or collaborate mode hands over
 the real responses, so it audits HIGH:
