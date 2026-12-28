@@ -314,10 +314,10 @@ test_that("a column dropped for its personal name is not kept by a link", {
   tabs <- key_pair("farmer")
   m <- mask_set(tabs, seed = 1L, quiet = TRUE)
   expect_identical(lapply(synthetic(m), names), list(a = "y", b = "area"))
-  # Naming it in `links` asks for the codes.
+  # Naming it in `links` asks for the codes, and a warning says so.
   n <- suppressWarnings(
     mask_set(tabs, seed = 1L, quiet = TRUE, links = "farmer"),
-    classes = "masque_high_leakage"
+    classes = c("masque_high_leakage", "masque_link_overrides_drop")
   )
   expect_true("farmer" %in% names(synthetic(n)$b))
   expect_length(recipe(n)@links, 1L)

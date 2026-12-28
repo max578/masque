@@ -138,8 +138,10 @@ apply_recipe <- function(original, rec, check_integrity = TRUE) {
 #' error; it is never coerced to `NA`.
 #'
 #' @param x A data frame or an atomic vector to translate from
-#'   synthetic-namespace to original-namespace.
-#' @param rec A `masque_recipe` object.
+#'   synthetic-namespace to original-namespace. With the recipe bundle of a
+#'   set, a named list of tables. A table whose name the bundle does not hold is
+#'   left out, with a `masque_unknown_table` warning.
+#' @param rec A `masque_recipe` object, or the recipe bundle of a set.
 #' @param column Optional column name. Only consulted for atomic
 #'   factor / character `x` when the recipe holds more than one level
 #'   map. Ignored for atomic numeric / logical / Date-like input
@@ -299,6 +301,19 @@ unmask <- function(x, rec, column = NULL) {
     )
   }
   shared <- intersect(names(x), names(rec@recipes))
+  nms <- names(x) %||% rep("", length(x))
+  unknown <- nms[!nms %in% shared]
+  if (length(unknown)) {
+    unknown[!nzchar(unknown)] <- "<unnamed>"
+    cli::cli_warn(c(
+      paste0(
+        "{length(unknown)} table{?s} left out, not in the recipe bundle: ",
+        "{.val {unknown}}."
+      ),
+      i = "Tables of the bundle: {.val {names(rec@recipes)}}.",
+      i = "Give a table of results the name of the table it came from."
+    ), class = "masque_unknown_table")
+  }
   out <- lapply(shared, function(nm) unmask(x[[nm]], rec@recipes[[nm]]))
   stats::setNames(out, shared)
 }

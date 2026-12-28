@@ -80,3 +80,18 @@ test_that("alias_names = TRUE keeps the key's name and says nothing", {
   expect_false("masque_alias_names_linked" %in% z$warnings)
   expect_true("site" %in% names(synthetic(z$value)$a))
 })
+
+test_that("alias_names passes over the columns that leave the clone", {
+  tabs <- named_set()
+  tabs$a$plot_id <- sprintf("p%02d", 1:18)
+  r <- hushed(lapply(tabs, propose_roles, detect = FALSE))
+  expect_identical(r$a$action[r$a$col == "plot_id"], "drop")
+  for (hide in list(TRUE, c("plot_id", "rain"))) {
+    z <- caught(mask_set(
+      tabs, roles = r, alias_names = hide, seed = 1L, quiet = TRUE
+    ))
+    expect_null(z$error)
+    shown <- unlist(lapply(synthetic(z$value), names))
+    expect_false(any(c("plot_id", "rain") %in% shown))
+  }
+})

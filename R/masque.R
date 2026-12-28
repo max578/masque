@@ -75,7 +75,8 @@
 #' @param ask Whether to pause for interactive review when `roles` is not
 #'   supplied. Defaults to [interactive()]. Set `FALSE` to proceed with
 #'   the proposed plan without prompting.
-#' @param overwrite Passed to the writer when `out` is set.
+#' @param overwrite Passed to the writer when `out` is set. In a folder, files
+#'   that the set does not write stay, as in [write_set()].
 #' @param quiet Suppress progress messages. Warnings - including the
 #'   HIGH-leakage finding - are never suppressed.
 #' @param allow_high Logical (default `FALSE`). When `out` is set and

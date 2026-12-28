@@ -57,7 +57,8 @@
 #'     intact), text values `<col>_TNNN`. A key [mask_set()] shares across
 #'     tables becomes `<col>_KNNN`. `NNN` has at least three digits, and
 #'     `<col>` is the alias of the name when `alias_names` hides it.}
-#'   \item{`drop`}{Column excluded from the synthetic, in every mode.}
+#'   \item{`drop`}{Column excluded from the synthetic, in every mode. In a set,
+#'     a column named in the `links` of [mask_set()] stays as a coded key.}
 #'   \item{`noise`}{Outcome, covariate and date columns only. The column is
 #'     replaced by independent draws, row by row, that use nothing from its
 #'     values except a coarse summary (see `noise`). Categorical columns are

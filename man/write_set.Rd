@@ -15,7 +15,10 @@ treated as a folder, created if necessary, and receives one
 \verb{<table>.csv} per table.}
 
 \item{overwrite}{Logical. When \code{FALSE} (default), writing over an
-existing workbook, or into a folder that holds CSV files, errors.}
+existing workbook, or into a folder that holds CSV files, errors. \code{TRUE}
+replaces the workbook, or the files of the same name. Other CSV files in
+the folder are never deleted. A \code{masque_files_left} warning names them, so
+that an original table or an older clone is not shared by mistake.}
 
 \item{allow_high}{Logical (default \code{FALSE}). Override the HIGH-leakage
 write refusal after your own review; the override is raised as a

@@ -44,7 +44,10 @@ shared column is left out of the automatic links, and dropped, when you
 give it the action \code{drop} or its name suggests personal data. An
 identifier or text key that is only dropped by default is linked and
 coded, so that the tables still join, unless every other table simulates
-it: it then leaves the clone, and a warning says so. A
+it: it then leaves the clone, and a warning says so. A column named here
+stays, as a coded key, also in a table whose roles drop it, with a
+\code{masque_link_overrides_drop} warning. To keep it out of a table, remove it
+from that table first. A
 named column that no two tables can be linked on, because the types differ
 or no value is shared, stops the call with \code{masque_bad_links_refusal}. A
 table left out of a link that the others have is named in a
@@ -67,7 +70,8 @@ warnings.}
 \item{alias_names}{Hide column names. \code{FALSE} (default) keeps them;
 \code{TRUE} aliases every non-link column (linked join keys keep their
 names so the synthetic set stays joinable). A character vector names the
-columns to alias, in whichever tables have them. A name that no table has
+columns to alias, in whichever tables have them. Dropped columns are passed
+over. A name that no table has
 stops the call with \code{masque_bad_alias_names_refusal}. A linked key named
 there keeps its name, with a \code{masque_alias_names_linked} warning.}
 

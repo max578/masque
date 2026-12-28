@@ -70,7 +70,8 @@ or \code{"levels"}; passed through to \code{\link[=mask]{mask()}} / \code{\link[
 supplied. Defaults to \code{\link[=interactive]{interactive()}}. Set \code{FALSE} to proceed with
 the proposed plan without prompting.}
 
-\item{overwrite}{Passed to the writer when \code{out} is set.}
+\item{overwrite}{Passed to the writer when \code{out} is set. In a folder, files
+that the set does not write stay, as in \code{\link[=write_set]{write_set()}}.}
 
 \item{quiet}{Suppress progress messages. Warnings - including the
 HIGH-leakage finding - are never suppressed.}

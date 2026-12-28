@@ -8,9 +8,11 @@ unmask(x, rec, column = NULL)
 }
 \arguments{
 \item{x}{A data frame or an atomic vector to translate from
-synthetic-namespace to original-namespace.}
+synthetic-namespace to original-namespace. With the recipe bundle of a
+set, a named list of tables. A table whose name the bundle does not hold is
+left out, with a \code{masque_unknown_table} warning.}
 
-\item{rec}{A \code{masque_recipe} object.}
+\item{rec}{A \code{masque_recipe} object, or the recipe bundle of a set.}
 
 \item{column}{Optional column name. Only consulted for atomic
 factor / character \code{x} when the recipe holds more than one level

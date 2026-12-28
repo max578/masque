@@ -348,7 +348,8 @@ structure intact), ids \verb{<col>_INNN} (in place - row linkage
 intact), text values \verb{<col>_TNNN}. A key \code{\link[=mask_set]{mask_set()}} shares across
 tables becomes \verb{<col>_KNNN}. \code{NNN} has at least three digits, and
 \verb{<col>} is the alias of the name when \code{alias_names} hides it.}
-\item{\code{drop}}{Column excluded from the synthetic, in every mode.}
+\item{\code{drop}}{Column excluded from the synthetic, in every mode. In a set,
+a column named in the \code{links} of \code{\link[=mask_set]{mask_set()}} stays as a coded key.}
 \item{\code{noise}}{Outcome, covariate and date columns only. The column is
 replaced by independent draws, row by row, that use nothing from its
 values except a coarse summary (see \code{noise}). Categorical columns are

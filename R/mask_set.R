@@ -61,7 +61,10 @@
 #'   give it the action `drop` or its name suggests personal data. An
 #'   identifier or text key that is only dropped by default is linked and
 #'   coded, so that the tables still join, unless every other table simulates
-#'   it: it then leaves the clone, and a warning says so. A
+#'   it: it then leaves the clone, and a warning says so. A column named here
+#'   stays, as a coded key, also in a table whose roles drop it, with a
+#'   `masque_link_overrides_drop` warning. To keep it out of a table, remove it
+#'   from that table first. A
 #'   named column that no two tables can be linked on, because the types differ
 #'   or no value is shared, stops the call with `masque_bad_links_refusal`. A
 #'   table left out of a link that the others have is named in a
@@ -80,7 +83,8 @@
 #' @param alias_names Hide column names. `FALSE` (default) keeps them;
 #'   `TRUE` aliases every non-link column (linked join keys keep their
 #'   names so the synthetic set stays joinable). A character vector names the
-#'   columns to alias, in whichever tables have them. A name that no table has
+#'   columns to alias, in whichever tables have them. Dropped columns are passed
+#'   over. A name that no table has
 #'   stops the call with `masque_bad_alias_names_refusal`. A linked key named
 #'   there keeps its name, with a `masque_alias_names_linked` warning.
 #' @param conditional `FALSE` (default), `TRUE` or `"design"`. Passed through to
@@ -158,7 +162,17 @@ mask_set <- function(input,
   ladder <- match.arg(ladder)
   if (is.list(roles) && any(vapply(roles, S7::S7_inherits, logical(1L), .plan_class))) {
     .plan_refuse(
-      "{.fn mask_set} does not take a plan yet. Call {.code mask(df, plan)} on each table.",
+      c(
+        "{.fn mask_set} does not take a plan.",
+        i = paste0(
+          "Give it the roles table of each plan, {.code plan@roles}, and pass ",
+          "the other settings of the plan as arguments."
+        ),
+        i = paste0(
+          "{.code mask(df, plan)} on each table also runs, but each table then ",
+          "gets codes of its own and the tables no longer join."
+        )
+      ),
       "unsupported"
     )
   }
@@ -253,6 +267,7 @@ mask_set <- function(input,
   link_groups <- resolved$groups
   if (is.character(links)) roles <- .lookup_key_roles(roles, link_groups)
   .warn_tables_not_linked(resolved$lost)
+  if (is.character(links)) .warn_links_undo_drop(roles, link_groups)
   seed <- .resolve_seed(seed)
   built <- with_rng_state(
     .link_seed(seed), .build_shared_maps(tables, roles, link_groups, mode)
@@ -280,7 +295,10 @@ mask_set <- function(input,
   names(table_seeds) <- table_names
 
   for (nm in table_names) {
-    aln <- .table_alias_names(alias_names, names(tables[[nm]]), linked_cols)
+    aln <- .table_alias_names(
+      alias_names, names(tables[[nm]]), linked_cols,
+      dropped = roles[[nm]]$col[roles[[nm]]$action == "drop"]
+    )
     # mask() validates the roles again; what that says has been said above.
     m <- suppressWarnings(mask(
       conformed[[nm]] %||% tables[[nm]],
@@ -646,6 +664,24 @@ mask_set <- function(input,
   ), class = "masque_table_not_linked")
 }
 
+# Warn about each column that `links` keeps, as codes, in a table whose roles
+# drop it.
+.warn_links_undo_drop <- function(roles, link_groups) {
+  for (g in link_groups) {
+    back <- g$tables[.stays_dropped(roles, g$tables, g$name)]
+    if (length(back)) {
+      cli::cli_warn(c(
+        paste0(
+          "{.arg links} names {.val {g$name}}, so it stays in {.val {back}} as ",
+          "a coded key."
+        ),
+        i = "The roles there give it the action {.val drop}.",
+        i = "To keep it out of a table, remove it from that table first."
+      ), class = "masque_link_overrides_drop")
+    }
+  }
+}
+
 # TRUE for each of the tables where `col` has the action.
 .has_action <- function(roles, tabs, col, action) {
   vapply(tabs, function(nm) {
@@ -775,14 +811,16 @@ mask_set <- function(input,
   }
 }
 
-.table_alias_names <- function(alias_names, cols, linked_cols) {
+# The columns of one table to alias. mask() refuses the name of a column that
+# is not in the clone.
+.table_alias_names <- function(alias_names, cols, linked_cols, dropped) {
   # mask() refuses a value that is neither.
   if (!isTRUE(alias_names) && !is.character(alias_names)) {
     return(alias_names)
   }
   targets <- if (isTRUE(alias_names)) cols else alias_names
   # Never alias the names of linked join keys - they must stay findable.
-  setdiff(intersect(targets, cols), linked_cols)
+  setdiff(intersect(targets, cols), c(linked_cols, dropped))
 }
 
 .report_links <- function(link_groups) {

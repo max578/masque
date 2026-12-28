@@ -130,6 +130,15 @@ clone made with 0.18.0 or earlier, make a new one.
   does kept text, because every real string is in the clone. It was graded low.
 * `audit_mask(m, original = )` audits the clone again against that table. For a
   default or collaborate clone it returned the stored audit.
+* `mask_set(alias_names = TRUE)` works when a table has a dropped column. The
+  call stopped.
+* `mask_set()` warns when `links` names a column that the roles of a table drop,
+  because the column then stays in that table as a coded key.
+* `write_set(overwrite = TRUE)` names the CSV files in the folder that the set
+  did not write. It never deletes them, so an original table or an older clone
+  can sit beside the new files.
+* `unmask()` warns about tables that the recipe of a set does not know. It left
+  them out without a word.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to
