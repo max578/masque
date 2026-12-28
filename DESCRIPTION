@@ -65,6 +65,7 @@ Suggests:
     writexl,
     yaml
 VignetteBuilder: knitr
+Config/rpkg/archetype: A2
 Config/testthat/edition: 3
 URL: https://max578.github.io/masque/, https://github.com/max578/masque
 BugReports: https://github.com/max578/masque/issues

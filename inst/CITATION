@@ -9,6 +9,6 @@ bibentry(
   year    = "2026",
   note    = paste("R package version", meta$Version),
   doi     = "10.32614/CRAN.package.masque",
-  url     = "https://CRAN.R-project.org/package=masque"
+  url     = "https://max578.github.io/masque/"
 )
 
