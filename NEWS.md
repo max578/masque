@@ -4,6 +4,13 @@ This release fixes bugs that could leave more of the original data in a clone
 than documented, or give a wrong result without a warning. If you shared a
 clone made with 0.18.0 or earlier, make a new one.
 
+## Breaking changes
+
+* `conform_table(types = "auto")` turns a text column into dates only when it
+  holds plain dates. It used to turn timestamps into dates and drop the time of
+  day. A text timestamp is now a factor or stays text, so a default clone codes
+  it or leaves it out. Convert it with `as.POSIXct()` to keep a time.
+
 ## Behaviour changes
 
 * A call without `seed` now draws a fresh 256-bit key, so two calls give two

@@ -27,8 +27,10 @@ refused and reported.}
 
 \item{types}{One of \code{"report"} (default), \code{"auto"} or \code{"off"}. Governs
 storage format: a low-cardinality character column becomes a factor, a
-fully numeric character column becomes numeric, and a fully ISO-8601
-character column becomes a \code{Date}.}
+fully numeric character column becomes numeric, and a character column of
+plain dates, such as \code{"2024-05-01"}, becomes a \code{Date}. A timestamp such as
+\code{"2024-05-01 08:10"} is not a plain date. Convert it with \code{\link[=as.POSIXct]{as.POSIXct()}}
+to have it masked as a date.}
 
 \item{max_levels}{Cardinality at or below which a character column is
 treated as categorical. Default \code{20}.}
