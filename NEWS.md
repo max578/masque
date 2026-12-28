@@ -139,6 +139,11 @@ clone made with 0.18.0 or earlier, make a new one.
   can sit beside the new files.
 * `unmask()` warns about tables that the recipe of a set does not know. It left
   them out without a word.
+* A clone made with `clean = "report"` can be used with `apply_recipe()`. The
+  labels were trimmed there although the clone kept their blanks, so the
+  original table was refused.
+* A factor that has `NA` as a level, as `addNA()` makes, no longer stops
+  `mask()`, `mask_set()`, `clean_table()` and `conform_table()`.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to

@@ -192,7 +192,7 @@ print.masque_cleaning <- function(x, ...) {
   if (is.factor(x)) {
     lv <- levels(x)
     lv_trim <- trimws(lv)
-    changed <- lv != lv_trim
+    changed <- !is.na(lv) & lv != lv_trim
     if (!any(changed)) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }
@@ -297,7 +297,8 @@ print.masque_cleaning <- function(x, ...) {
     return(df)
   }
   name_map <- cleaning$name_map
-  level_fixes <- cleaning$level_fixes
+  # clean = "report" records the labels it would trim and trims none.
+  level_fixes <- if (!identical(cleaning$mode, "report")) cleaning$level_fixes
 
   # `original` still has the uncleaned names, so trim through `name_map`.
   for (clean_nm in names(level_fixes)) {
