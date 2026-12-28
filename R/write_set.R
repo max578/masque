@@ -108,7 +108,10 @@ write_set <- function(m, path, overwrite = FALSE, allow_high = FALSE) {
     file <- file.path(dir, paste0(nm, ".csv"))
     data.table::fwrite(tables[[nm]], file)
   }
-  left <- setdiff(existing, paste0(names(tables), ".csv"))
+  written <- paste0(names(tables), ".csv")
+  # Where the file system ignores case, x.csv replaces x.CSV under its old name.
+  renamed <- tolower(setdiff(written, list.files(dir)))
+  left <- setdiff(existing[!tolower(existing) %in% renamed], written)
   if (length(left)) {
     cli::cli_warn(c(
       paste0(

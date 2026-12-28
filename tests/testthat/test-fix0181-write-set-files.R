@@ -21,6 +21,16 @@ test_that("files the set does not write stay and are named", {
   expect_gt(length(readLines(file.path(dir, "sites.csv"))), 1L)
 })
 
+test_that("a file replaced under another case is not named as left", {
+  dir <- withr::local_tempdir()
+  writeLines("old", file.path(dir, "sites.CSV"))
+  m <- written_set(list(sites = sites))
+  z <- caught(write_set(m, dir, overwrite = TRUE))
+  # Two files where the file system tells the cases apart, else one.
+  two <- length(list.files(dir)) == 2L
+  expect_identical("masque_files_left" %in% z$warnings, two)
+})
+
 test_that("nothing is said when every file is replaced", {
   dir <- withr::local_tempdir()
   m <- written_set(list(sites = sites))
