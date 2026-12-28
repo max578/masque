@@ -775,7 +775,7 @@
 
   # 3. Categorical or linked covariate with a frequency-1 level in collaborate:
   #    HIGH. A linked column is coded in place whatever its action.
-  if (role == "covariate" &&
+  if (role == "covariate" && in_synth &&
     (kind %in% c("factor", "character", "logical") || isTRUE(linked)) &&
     collab && !is.na(freq_min) && freq_min == 1L &&
     (isTRUE(linked) || !identical(action, "noise"))) {
@@ -829,6 +829,11 @@
     return("medium")
   }
 
+  # 5d. Free text whose rows are only shuffled: MEDIUM, as when it is kept.
+  if (role == "text" && collab && alias_status == "passthrough") {
+    return("medium")
+  }
+
   # 6. Non-design column kept as-is in collaborate mode: MEDIUM. Design
   #    columns are exempt, since keeping them is the point of the package.
   if (collab && !is.na(action) && action == "keep" && role != "design" &&
@@ -872,6 +877,10 @@
       })
     }
   }
+  if (role == "text" && collab && alias_status == "passthrough" &&
+    !identical(action, "keep")) {
+    bits <- c(bits, "rows shuffled; every real string is visible")
+  }
   for (g in row_grain) {
     bits <- c(bits, sprintf(
       paste0(
@@ -897,6 +906,7 @@
     bits <- c(bits, "treatment passthrough in a clone meant to be shared (unexpected)")
   }
   if (!is.na(freq_min) && freq_min == 1L && role == "covariate" && collab &&
+    alias_status != "dropped" &&
     (isTRUE(linked) || !identical(action, "noise"))) {
     bits <- c(bits, "rare level (freq = 1)")
   }

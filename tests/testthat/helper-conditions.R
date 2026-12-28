@@ -23,3 +23,9 @@ caught <- function(expr) {
 
 # Evaluate `expr` quietly and return its value.
 hushed <- function(expr) suppressWarnings(suppressMessages(expr))
+
+# The text of a condition with the line breaks of cli taken out.
+said <- function(cnd) {
+  txt <- if (is.character(cnd)) cnd else conditionMessage(cnd)
+  gsub("\\s+", " ", paste(txt, collapse = " "))
+}

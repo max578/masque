@@ -122,6 +122,14 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* A column with the action `drop` no longer counts against a clone it is not in.
+  A dropped column with a one-row label was graded high, which stopped every
+  writer. With `allow_high = TRUE`, `handover()` then put its real name in
+  `README.txt`.
+* `audit_mask()` grades free text with the action `scramble` as medium, as it
+  does kept text, because every real string is in the clone. It was graded low.
+* `audit_mask(m, original = )` audits the clone again against that table. For a
+  default or collaborate clone it returned the stored audit.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to

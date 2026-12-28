@@ -3,8 +3,8 @@
 #' Returns a per-column audit data.table, with table-level checks attached, and
 #' prints a severity-grouped report.
 #' Auto-runs in `mode = "null"` and `mode = "collaborate"` at [mask()] time and stores the
-#' result on the masque object (`m@audit`); for local-mode audits or
-#' explicit re-audits, pass the original data frame via `original`.
+#' result on the masque object (`m@audit`). Pass the original data frame via
+#' `original` to audit a local-mode clone, or to audit any clone again.
 #' A null-mode clone is graded on the same scale as a collaborate clone:
 #' wherever a rule below names collaborate mode, it applies to null mode too.
 #'
@@ -66,6 +66,8 @@
 #'   \item Outcome with action `keep` in collaborate -> `high`, or `medium`
 #'     when [mask()] was called with `allow_kept_outcome = TRUE`, which the
 #'     recipe records.
+#'   \item Free text left as it is or only shuffled in collaborate ->
+#'     `medium`, since every real string is visible.
 #'   \item Treatment unaliased in collaborate -> `high`. A numeric treatment
 #'     (a dose) is aliased like a categorical one.
 #'   \item Categorical or linked covariate with a frequency-1 level in
@@ -111,10 +113,12 @@
 #'
 #' @param m A `masque` object from [mask()], or a `masque_set` from
 #'   [mask_set()].
-#' @param original Optional. Required when `m@audit` is NULL (typically
-#'   in local mode). Used to recompute exact-match-pct etc. on demand.
-#'   The original data frame for a `masque`; for a `masque_set`, a named
-#'   list holding the original table of every table in the set.
+#' @param original Optional. The original data frame for a `masque`; for a
+#'   `masque_set`, a named list holding the original table of every table in the
+#'   set. When given, the audit is computed again from it. Without it the
+#'   stored audit is returned. Required for a local-mode clone, which has no
+#'   stored audit. It must be the table the clone was made from, which is not
+#'   checked. The writers use the stored audit.
 #' @param print Logical; if TRUE (default), print a styled report.
 #'
 #' @return The audit data.table, returned invisibly. For a `masque_set`, a
@@ -144,18 +148,18 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
   }
 
   audit <- m@audit
-  if (!is.null(audit)) audit <- data.table::copy(audit)
-  if (is.null(audit)) {
-    if (is.null(original)) {
-      cli::cli_abort(c(
-        paste0(
-          "Audit is not stored on this masque object ",
-          "(local mode does not auto-audit)."
-        ),
-        i = "Supply {.arg original} to recompute."
-      ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
-    }
+  if (!is.null(original)) {
     audit <- .audit_recompute(original, m@synthetic, m@recipe, m@mode)
+  } else if (is.null(audit)) {
+    cli::cli_abort(c(
+      paste0(
+        "Audit is not stored on this masque object ",
+        "(local mode does not auto-audit)."
+      ),
+      i = "Supply {.arg original} to recompute."
+    ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
+  } else {
+    audit <- data.table::copy(audit)
   }
 
   if (isTRUE(print)) .print_audit(audit, m@mode)
@@ -166,16 +170,16 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
 .audit_mask_set <- function(m, original, print) {
   tables <- names(m@synthetic)
   audits <- m@audit
-  if (is.null(audits)) {
-    if (is.null(original)) {
-      cli::cli_abort(c(
-        paste0(
-          "Audits are not stored on this masque_set ",
-          "(local mode does not auto-audit)."
-        ),
-        i = "Supply {.arg original} as a named list of the original tables."
-      ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
-    }
+  if (is.null(audits) && is.null(original)) {
+    cli::cli_abort(c(
+      paste0(
+        "Audits are not stored on this masque_set ",
+        "(local mode does not auto-audit)."
+      ),
+      i = "Supply {.arg original} as a named list of the original tables."
+    ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
+  }
+  if (!is.null(original)) {
     if (!is.list(original) || is.data.frame(original) ||
       is.null(names(original))) {
       cli::cli_abort(

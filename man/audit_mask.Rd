@@ -10,10 +10,12 @@ audit_mask(m, original = NULL, print = TRUE)
 \item{m}{A \code{masque} object from \code{\link[=mask]{mask()}}, or a \code{masque_set} from
 \code{\link[=mask_set]{mask_set()}}.}
 
-\item{original}{Optional. Required when \code{m@audit} is NULL (typically
-in local mode). Used to recompute exact-match-pct etc. on demand.
-The original data frame for a \code{masque}; for a \code{masque_set}, a named
-list holding the original table of every table in the set.}
+\item{original}{Optional. The original data frame for a \code{masque}; for a
+\code{masque_set}, a named list holding the original table of every table in the
+set. When given, the audit is computed again from it. Without it the
+stored audit is returned. Required for a local-mode clone, which has no
+stored audit. It must be the table the clone was made from, which is not
+checked. The writers use the stored audit.}
 
 \item{print}{Logical; if TRUE (default), print a styled report.}
 }
@@ -25,8 +27,8 @@ named list of per-table audit data.tables, printed table by table.
 Returns a per-column audit data.table, with table-level checks attached, and
 prints a severity-grouped report.
 Auto-runs in \code{mode = "null"} and \code{mode = "collaborate"} at \code{\link[=mask]{mask()}} time and stores the
-result on the masque object (\code{m@audit}); for local-mode audits or
-explicit re-audits, pass the original data frame via \code{original}.
+result on the masque object (\code{m@audit}). Pass the original data frame via
+\code{original} to audit a local-mode clone, or to audit any clone again.
 A null-mode clone is graded on the same scale as a collaborate clone:
 wherever a rule below names collaborate mode, it applies to null mode too.
 }
@@ -89,6 +91,8 @@ Classification heuristics:
 \item Outcome with action \code{keep} in collaborate -> \code{high}, or \code{medium}
 when \code{\link[=mask]{mask()}} was called with \code{allow_kept_outcome = TRUE}, which the
 recipe records.
+\item Free text left as it is or only shuffled in collaborate ->
+\code{medium}, since every real string is visible.
 \item Treatment unaliased in collaborate -> \code{high}. A numeric treatment
 (a dose) is aliased like a categorical one.
 \item Categorical or linked covariate with a frequency-1 level in
