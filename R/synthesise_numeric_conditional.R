@@ -118,7 +118,7 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
   if (!length(cond_cols)) {
     return(rep("__all__", nrow(df)))
   }
-  parts <- lapply(cond_cols, function(col) as.character(df[[col]]))
+  parts <- lapply(cond_cols, function(col) .level_key(df[[col]]))
   do.call(paste, c(parts, list(sep = "\r")))
 }
 

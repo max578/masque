@@ -118,16 +118,31 @@ is_aliasable_level_vector <- function(x) {
   unname(map[match(key, names(map))])
 }
 
-# Exact character key of numeric values: the first form that reads back.
+# Exact character key of numeric values: the first form that reads back. A whole
+# number below 1e15 is written out in digits, since as.character() gives
+# "1e+05" for the double 100000 and "100000" for the integer.
 .level_key <- function(x) {
-  if (!is.numeric(x)) {
+  if (!is.numeric(x) || inherits(x, "integer64")) {
     return(as.character(x))
   }
   key <- as.character(x)
+  whole <- is.finite(x) & abs(x) < 1e15 & x == trunc(x)
+  # Adding zero turns -0 into 0.
+  key[whole] <- sprintf("%.0f", x[whole] + 0)
   for (fmt in c("%.16g", "%.17g", "%a")) {
     inexact <- !is.na(x) & suppressWarnings(as.numeric(key)) != x
     if (!any(inexact)) break
     key[inexact] <- sprintf(fmt, x[inexact])
   }
   key
+}
+
+# The map of a numeric column with its keys as .level_key() writes them. A
+# recipe from 0.18.0 or earlier can hold "1e+05". Codes are left as they are.
+.exact_key_map <- function(map) {
+  exact <- function(key) {
+    num <- suppressWarnings(as.numeric(key))
+    ifelse(is.na(num), key, .level_key(num))
+  }
+  stats::setNames(exact(unname(map)), exact(names(map)))
 }

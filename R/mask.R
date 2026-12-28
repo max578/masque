@@ -1033,7 +1033,7 @@ mask <- function(df,
       roles$col[role == "treatment" & action != "drop"], conditioning_cols
     )
     strata <- if (isTRUE(conditional) && length(trt_cols)) {
-      do.call(paste, c(lapply(.cols(df, trt_cols), as.character), sep = "/"))
+      do.call(paste, c(lapply(.cols(df, trt_cols), .level_key), sep = "/"))
     }
     for (spec in events) {
       ev <- .synthesise_events(
@@ -1093,7 +1093,7 @@ mask <- function(df,
     if (is.numeric(x)) {
       # Integer-like ids are aliased through their character form; the
       # map records original numerals so unmask() restores them.
-      x <- as.character(x)
+      x <- .level_key(x)
     }
     res <- alias_levels(x, prefix = paste0(code_name(col), tag))
     synth[[col]] <- res$x
@@ -1255,14 +1255,13 @@ mask <- function(df,
 }
 
 # Internal: relabel through a shared `original -> alias` map, keeping the
-# type. Numeric values are matched by their character form.
+# type. Numeric values are matched by their exact key.
 .relabel_with_map <- function(x, map) {
   if (is.factor(x)) {
     new_chr <- .map_lookup(map, as.character(x))
     return(factor(new_chr, levels = .clone_levels(map)))
   }
-  x_chr <- if (is.numeric(x)) as.character(x) else as.character(x)
-  .map_lookup(map, x_chr)
+  .map_lookup(map, .level_key(x))
 }
 
 # Internal: validate `noise`, which picks the draw of the noise action.

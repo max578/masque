@@ -502,7 +502,7 @@ mask_set <- function(input,
       .rows_redrawn(roles, tabs, col)
     is_drawn <- is_noise | is_measured | is_redrawn
     vals <- lapply(tabs, function(nm) {
-      unique(stats::na.omit(as.character(tables[[nm]][[col]])))
+      unique(stats::na.omit(.level_key(tables[[nm]][[col]])))
     })
     linked <- .overlaps_another(vals, family, !is_drawn, !is_drawn)
     if (!any(linked) && named) {
@@ -685,7 +685,7 @@ mask_set <- function(input,
     if (all(!is.na(actions) & actions == "keep")) next
 
     union_vals <- sort(unique(unlist(lapply(g$tables, function(nm) {
-      as.character(stats::na.omit(tables[[nm]][[col]]))
+      .level_key(stats::na.omit(tables[[nm]][[col]]))
     }))))
     if (!length(union_vals)) next
 

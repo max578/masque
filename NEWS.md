@@ -87,6 +87,11 @@ clone made with 0.18.0 or earlier, make a new one.
   entry, now stop the call.
 * Clones with two or more scrambled numeric columns change under the same
   seed, because of the copula fix below.
+* A coded numeric id, key or treatment that holds 100000 or a similar round
+  number gets other codes under the same integer seed, about half of them in a
+  long column. A site numbered like that in the `by` of `coords` moves
+  elsewhere, so treat such a clone as a new release of its coordinates. Recipes
+  saved by earlier versions still work.
 * In a conditional clone made in collaborate mode, a block, site or other
   design level with fewer than three observed values of a column no longer
   passes its own mean to the clone, and neither does a treatment level with
@@ -102,6 +107,12 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* Two tables join on a numeric key that is stored as integer in one and as
+  decimal in the other. Keys such as 100000 or 200000 got two codes and lost
+  their rows.
+* Numeric ids of 16 digits or more keep one code each. Ids that differed only in
+  the last digits were merged, also as keys of a set, sites in `by` and strata
+  of a conditional clone, and `unmask()` returned wrong ids.
 * A text key named in `links` is graded high in its lookup table, where each row
   holds one label, as a factor key already was. `write_set()` refuses it by
   default. The order of the rows of a lookup table can give every code back.

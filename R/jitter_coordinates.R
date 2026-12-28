@@ -490,7 +490,7 @@ jitter_coordinates <- function(df, lat_col, lon_col,
 # like any other: rows with a missing site label form their own site.
 .site_key <- function(cols) {
   parts <- lapply(cols, function(x) {
-    x <- as.character(x)
+    x <- .level_key(x)
     x[is.na(x)] <- "NA"
     x
   })

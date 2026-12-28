@@ -37,6 +37,7 @@
 
     in_synth <- col %in% names(synth)
     map <- rec@level_maps[[col]]
+    if (is.numeric(df[[col]]) && !is.null(map)) map <- .exact_key_map(map)
     alias_status <- if (!in_synth) {
       "dropped"
     } else if (is.null(map)) {
@@ -555,6 +556,7 @@
   clone <- vector("list", length(cols))
   for (j in seq_along(cols)) {
     map <- rec@level_maps[[cols[j]]]
+    if (is.numeric(df[[cols[j]]]) && !is.null(map)) map <- .exact_key_map(map)
     x <- if (is.null(map)) .audit_values(df[[cols[j]]]) else
       .level_key(df[[cols[j]]])
     y <- .audit_values(.audit_original_space(synth[[cols[j]]], map))

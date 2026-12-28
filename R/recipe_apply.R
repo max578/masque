@@ -339,6 +339,7 @@ unmask <- function(x, rec, column = NULL) {
     }
   } else if (is.numeric(val)) {
     # A numeric treatment: aliases are character, a permutation stays numeric.
+    map <- .exact_key_map(map)
     key <- .level_key(val)
     unmapped <- !is.na(key) & !(key %in% names(map))
     if (any(unmapped)) {
@@ -413,6 +414,8 @@ unmask <- function(x, rec, column = NULL) {
       new_chr
     }
   } else if (is.numeric(val)) {
+    map <- .exact_key_map(map)
+    inv <- stats::setNames(names(map), unname(map))
     key <- .level_key(val)
     unmapped <- !is.na(key) & !(key %in% names(inv))
     if (any(unmapped)) {
