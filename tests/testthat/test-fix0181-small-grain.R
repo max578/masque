@@ -50,6 +50,29 @@ test_that("codes, noise and larger grains are not graded for it", {
   expect_no_match(grade_of(six$value, "rain", "notes"), "few real values")
 })
 
+test_that("three real values over six units show too, and are medium", {
+  d <- few_sites(6L)
+  # One rainfall per region of two sites.
+  d$rain <- c(312.5, 455.1, 610.3)[rep(1:3, each = 60L)]
+  z <- mask_sites(d)
+  hit <- z$warnings == "masque_grain_small_units"
+  expect_identical(sum(hit), 1L)
+  expect_match(said(z$texts[hit]), "still shows the few real values of rain")
+  expect_identical(grade_of(z$value, "rain"), "medium")
+  expect_match(grade_of(z$value, "rain", "notes"), "few real values")
+  # The clone keeps the grain: one value per site.
+  clone <- synthetic(z$value)
+  expect_identical(length(unique(paste(clone$site, clone$rain))), 6L)
+
+  quiet <- mask_sites(d, rain = "noise")
+  expect_false("masque_grain_small_units" %in% quiet$warnings)
+  expect_identical(grade_of(quiet$value, "rain"), "low")
+  d$rain <- as.integer(d$rain > 400)
+  flag <- mask_sites(d)
+  expect_false("masque_grain_small_units" %in% flag$warnings)
+  expect_identical(grade_of(flag$value, "rain"), "low")
+})
+
 test_that("grain = FALSE shows the same values and gets the same grade", {
   z <- mask_sites(few_sites(), grain = FALSE)
   expect_identical(grade_of(z$value, "rain"), "medium")

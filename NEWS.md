@@ -117,8 +117,9 @@ clone made with 0.18.0 or earlier, make a new one.
 * The `masque_grain_small_units` warning said that a value shared by all rows of
   a site, such as rainfall, was protected in a collaborate clone of fewer than
   five sites. The clone shows such values. The warning and the help now say so,
-  `audit_mask()` grades the column medium, and the action `noise` or `drop`
-  hides them.
+  also for fewer than five different decimal numbers over more sites, and
+  `audit_mask()` grades the column medium. The action `noise` or `drop` hides
+  them.
 * `audit_mask()` grades free text with the action `scramble` as medium, as it
   does kept text, because every real string is in the clone. It was graded low.
 * `write_set(overwrite = TRUE)` names the CSV files in the folder that the set

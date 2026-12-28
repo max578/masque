@@ -102,7 +102,7 @@
 # Internal: mark each grain group "unit" or "row" (grain = FALSE, or a small
 # grain in a shareable mode, with a warning); returns the groups and recipe
 # lines.
-.resolve_grain <- function(groups, grain, mode, roles = NULL) {
+.resolve_grain <- function(groups, grain, mode, roles = NULL, df = NULL) {
   lines <- character()
   for (i in seq_along(groups)) {
     g <- groups[[i]]
@@ -152,6 +152,26 @@
         cols, unit, g$n_units,
         if (length(g$cols) > 1L) "their" else "its"
       ))
+      few <- if (.shareable_mode(mode)) {
+        Filter(function(cl) {
+          roles$action[match(cl, roles$col)] == "scramble" &&
+            .few_values(df[[cl]])
+        }, g$cols)
+      }
+      if (length(few)) {
+        msg <- sprintf(
+          paste0(
+            "%s %s constant within %s and %s fewer than %d different values. The ",
+            "clone still shows the few real values of %s. Use the action ",
+            "\"noise\" or \"drop\" to hide them."
+          ),
+          paste(few, collapse = ", "), if (length(few) > 1L) "are" else "is",
+          unit, if (length(few) > 1L) "have" else "has", .MIN_STRATUM,
+          paste(few, collapse = ", ")
+        )
+        warning(warningCondition(msg, class = "masque_grain_small_units"))
+        lines <- c(lines, msg)
+      }
     }
     groups[[i]] <- g
   }
@@ -239,6 +259,13 @@
   list(columns = out, level_maps = maps, notes = notes)
 }
 
+
+# TRUE for decimal numbers with fewer distinct values than the stratum floor.
+# Whole numbers, such as codes and scores, repeat by nature.
+.few_values <- function(x) {
+  is.numeric(x) && !.is_whole_valued(x) &&
+    data.table::uniqueN(x, na.rm = TRUE) < .MIN_STRATUM
+}
 
 # TRUE when `x` holds at most one distinct non-missing value per group id.
 .constant_within <- function(gid, x) {

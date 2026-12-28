@@ -126,8 +126,9 @@
     na_pct <- 100 * sum(is.na(x)) / n
 
     few_units <- identical(action, "scramble") && any(vapply(
-      row_grain, function(g) {
-        col %in% g$cols && (g$n_observed %||% g$n_units) < .MIN_STRATUM
+      grain, function(g) {
+        col %in% g$cols && (.few_values(x) ||
+          (g$n_observed %||% g$n_units) < .MIN_STRATUM)
       }, logical(1L)
     ))
 
@@ -861,8 +862,8 @@
     return("medium")
   }
 
-  # 5e. Fewer than five unit values, spread over the rows: each can be read from
-  #     the clone. MEDIUM, since three or four sites is an ordinary series.
+  # 5e. Fewer than five unit values, each shown on many rows: each can be read
+  #     from the clone. MEDIUM, since three or four sites is an ordinary series.
   if (collab && isTRUE(few_units)) {
     return("medium")
   }

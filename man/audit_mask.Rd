@@ -128,7 +128,9 @@ A column constant within a design unit that was synthesised row by row
 (\code{grain = FALSE}, or a collaborate grain with fewer than five units) carries
 a note saying the clone does not keep that grain. With fewer than five units
 and the action \code{scramble}, the few real values can be read from the clone, and
-the column is graded \code{medium} in collaborate.
+the column is graded \code{medium} in collaborate. So is a scrambled column
+of decimal numbers that is constant within a design unit and has fewer than
+five different values.
 
 The grade of a re-simulated number compares rows. A shift on a design level
 of three or four rows, with within-level noise as large as the signal, can
