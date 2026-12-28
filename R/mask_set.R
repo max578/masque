@@ -31,7 +31,8 @@
 #' which of its rows share a value, and a yes/no outcome can be read from its two
 #' codes. Name keys only. In those modes [audit_mask()] grades a covariate or
 #' outcome named there `medium`, and a covariate `high` in a table where a single
-#' row holds one of its values, as in a lookup table with one row per key.
+#' row holds one of its values, as in a lookup table with one row per key. The
+#' order of the rows of such a table can give the codes back.
 #' [write_set()] refuses a set with a `high` column unless `allow_high = TRUE`.
 #'
 #' One `masque_table_not_linked` warning lists the shared columns that some
@@ -250,6 +251,7 @@ mask_set <- function(input,
   # group's `$map` and indexes the maps by table for the mask() calls.
   resolved <- .resolve_links(tables, roles, links, mode)
   link_groups <- resolved$groups
+  if (is.character(links)) roles <- .lookup_key_roles(roles, link_groups)
   .warn_tables_not_linked(resolved$lost)
   seed <- .resolve_seed(seed)
   built <- with_rng_state(
@@ -719,6 +721,22 @@ mask_set <- function(input,
   roles$action[roles$col %in% shared_cols] <- "alias"
   rec@roles <- roles
   rec
+}
+
+# A key that is a covariate in one table reads as free text in its lookup table,
+# where every label differs. It takes the covariate role there as well, so that
+# audit_mask() grades its one-row labels.
+.lookup_key_roles <- function(roles, link_groups) {
+  for (g in link_groups) {
+    role <- vapply(g$tables, function(nm) {
+      roles[[nm]]$role[roles[[nm]]$col == g$name]
+    }, character(1L))
+    if (!"covariate" %in% role) next
+    for (nm in g$tables[role == "text"]) {
+      roles[[nm]]$role[roles[[nm]]$col == g$name] <- "covariate"
+    }
+  }
+  roles
 }
 
 # Stop on a name in `alias_names` that no table has, showing the name it may

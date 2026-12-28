@@ -146,7 +146,8 @@ it in \code{links}. A column named there is coded, not simulated: the clone show
 which of its rows share a value, and a yes/no outcome can be read from its two
 codes. Name keys only. In those modes \code{\link[=audit_mask]{audit_mask()}} grades a covariate or
 outcome named there \code{medium}, and a covariate \code{high} in a table where a single
-row holds one of its values, as in a lookup table with one row per key.
+row holds one of its values, as in a lookup table with one row per key. The
+order of the rows of such a table can give the codes back.
 \code{\link[=write_set]{write_set()}} refuses a set with a \code{high} column unless \code{allow_high = TRUE}.
 
 One \code{masque_table_not_linked} warning lists the shared columns that some

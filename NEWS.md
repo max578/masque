@@ -102,6 +102,9 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* A text key named in `links` is graded high in its lookup table, where each row
+  holds one label, as a factor key already was. `write_set()` refuses it by
+  default. The order of the rows of a lookup table can give every code back.
 * `Inf` in a whole-number column no longer turns into missing cells in a
   collaborate clone.
 * `mask_set()` settles the roles tables for the mode in use before it links the
