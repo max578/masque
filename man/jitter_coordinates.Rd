@@ -23,7 +23,9 @@ jitter_coordinates(
 \item{df}{A data frame containing the coordinate columns.}
 
 \item{lat_col, lon_col}{Column names of the latitude and longitude (numeric,
-in decimal degrees).}
+in decimal degrees). A latitude beyond 90 or a longitude beyond 180, as in
+eastings and northings in metres, is refused with
+\code{masque_bad_coords_refusal}: convert them to degrees first.}
 
 \item{by}{How rows are grouped into sites. \code{NULL} (default) groups rows that
 share an identical input coordinate pair. A character vector names one or

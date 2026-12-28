@@ -215,7 +215,8 @@
 #' @param coords Optional geographic-coordinate declaration. Supply one or more
 #'   latitude/longitude pairs and each is coarsened in place by an on-land
 #'   jitter (see [jitter_coordinates()]) instead of being copula-scrambled into
-#'   implausible locations. A pair is a named vector `c(lat = "lat_col",
+#'   implausible locations. The values must be decimal degrees. Eastings and
+#'   northings in metres are refused. A pair is a named vector `c(lat = "lat_col",
 #'   lon = "lon_col")` or a named list that also carries jitter parameters
 #'   (`by`, `method`, `min_km`, `max_km`, `sd_km`, `on_land`); a single pair
 #'   may be passed bare, and several pairs as a list of pairs. Defaults to a
@@ -284,8 +285,8 @@
 #'   a real coordinate, so by default `mask()` **stops** when a column whose
 #'   name says coordinate (`gps`, `lat`, `lon`, `easting`, ...) would be
 #'   written through unmasked, and warns when a column detected only by the
-#'   shape of its values would be. State otherwise by declaring the pair to
-#'   `coords` (coarsened), giving the column a masking action (`drop` or
+#'   shape of its values would be. State otherwise by declaring a pair in
+#'   decimal degrees to `coords` (coarsened), giving the column a masking action (`drop` or
 #'   `scramble`), or -- having decided the coordinate is not sensitive --
 #'   setting this to `TRUE`, which is recorded on the recipe.
 #' @param allow_kept_outcome Single logical. In collaborate mode an outcome

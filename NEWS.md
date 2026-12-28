@@ -10,6 +10,10 @@ clone made with 0.18.0 or earlier, make a new one.
   of a set has, and suggest the right spelling. A misspelt name was ignored, so
   the real column name stayed in the clone. A linked key named there keeps its
   name, and a `masque_alias_names_linked` warning now says so.
+* `jitter_coordinates()` and `coords` refuse values that cannot be a latitude
+  and a longitude in degrees. Eastings and northings in metres moved by less
+  than two metres when the land test was off. The message for a kept `easting`
+  no longer advises `coords`.
 * An ordered factor is unordered in a default clone, as it already was after
   `apply_recipe()`, so a model has the same terms on both tables. Its codes are
   given out at random, so their order meant nothing. Comparisons such as

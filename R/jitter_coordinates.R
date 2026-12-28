@@ -114,7 +114,9 @@
 #'
 #' @param df A data frame containing the coordinate columns.
 #' @param lat_col,lon_col Column names of the latitude and longitude (numeric,
-#'   in decimal degrees).
+#'   in decimal degrees). A latitude beyond 90 or a longitude beyond 180, as in
+#'   eastings and northings in metres, is refused with
+#'   `masque_bad_coords_refusal`: convert them to degrees first.
 #' @param by How rows are grouped into sites. `NULL` (default) groups rows that
 #'   share an identical input coordinate pair. A character vector names one or
 #'   more columns of `df` whose values identify a site. `FALSE` displaces every
@@ -220,6 +222,20 @@ jitter_coordinates <- function(df, lat_col, lon_col,
   }
   if (method == "gaussian" && sd_km <= 0) {
     cli::cli_abort("`sd_km` must be positive.")
+  }
+  if (any(abs(df[[lat_col]]) > 90, na.rm = TRUE) ||
+    any(abs(df[[lon_col]]) > 180, na.rm = TRUE)) {
+    cli::cli_abort(c(
+      paste0(
+        "{.field {lat_col}} and {.field {lon_col}} are not a latitude and a ",
+        "longitude in decimal degrees."
+      ),
+      x = paste0(
+        "A latitude lies between -90 and 90 and a longitude between -180 ",
+        "and 180."
+      ),
+      i = "Convert map coordinates in metres to degrees first, or drop them."
+    ), class = c("masque_bad_coords_refusal", "orchestra_refusal"))
   }
   grouping <- .resolve_coord_grouping(by, .group, df)
 

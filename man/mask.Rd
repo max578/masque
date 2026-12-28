@@ -157,7 +157,8 @@ trace in the clone.}
 \item{coords}{Optional geographic-coordinate declaration. Supply one or more
 latitude/longitude pairs and each is coarsened in place by an on-land
 jitter (see \code{\link[=jitter_coordinates]{jitter_coordinates()}}) instead of being copula-scrambled into
-implausible locations. A pair is a named vector \code{c(lat = "lat_col", lon = "lon_col")} or a named list that also carries jitter parameters
+implausible locations. The values must be decimal degrees. Eastings and
+northings in metres are refused. A pair is a named vector \code{c(lat = "lat_col", lon = "lon_col")} or a named list that also carries jitter parameters
 (\code{by}, \code{method}, \code{min_km}, \code{max_km}, \code{sd_km}, \code{on_land}); a single pair
 may be passed bare, and several pairs as a list of pairs. Defaults to a
 donut of 5-20 km on land. A declared column must have the action \code{keep}
@@ -228,8 +229,8 @@ are never grained.}
 a real coordinate, so by default \code{mask()} \strong{stops} when a column whose
 name says coordinate (\code{gps}, \code{lat}, \code{lon}, \code{easting}, ...) would be
 written through unmasked, and warns when a column detected only by the
-shape of its values would be. State otherwise by declaring the pair to
-\code{coords} (coarsened), giving the column a masking action (\code{drop} or
+shape of its values would be. State otherwise by declaring a pair in
+decimal degrees to \code{coords} (coarsened), giving the column a masking action (\code{drop} or
 \code{scramble}), or -- having decided the coordinate is not sensitive --
 setting this to \code{TRUE}, which is recorded on the recipe.}
 

@@ -808,7 +808,9 @@ position, drop them yourself.
 **A coordinate is masked unless told otherwise.** If a column with a
 coordinate-like name is left at `keep`, `mask()` stops. There are three ways to say what happens to it:
 
-1. Declare the pair to `coords`, which displaces it.
+1. Declare the pair to `coords`, which displaces it. The pair must be a
+   latitude and a longitude in decimal degrees. Convert eastings and northings
+   first, because `coords` refuses them.
 2. Give the column `drop`, `noise` or `scramble`, which masks it.
 3. Pass `allow_unmasked_coords = TRUE` after deciding the position is not
    sensitive. The recipe records this, so the decision is visible later.

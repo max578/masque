@@ -34,6 +34,12 @@
   shaped <- setdiff(.coordinate_shaped_pairs(df, kept), named)
 
   if (length(named) && !isTRUE(allow)) {
+    # `coords` refuses these: map coordinates by name, or beyond any degree.
+    projected <- named[grepl("easting|northing|utm", named, ignore.case = TRUE) |
+      vapply(named, function(cn) {
+        is.numeric(df[[cn]]) && any(abs(df[[cn]]) > 180, na.rm = TRUE)
+      }, logical(1L))]
+    degrees <- setdiff(named, projected)
     cli::cli_abort(c(
       paste0(
         "{cli::qty(length(named))}Coordinate column{?s} {.field {named}} ",
@@ -43,10 +49,15 @@
         "A real coordinate in a masked table is a re-identifying value: a ",
         "position locates the site, and often the operator with it."
       ),
-      i = paste0(
-        "{cli::qty(length(named))}Coarsen {?it/them}: ",
+      i = if (length(degrees)) paste0(
+        "{cli::qty(length(degrees))}Coarsen {?it/them}: ",
         "{.code mask(df, roles, coords = list(c(lat = ",
         "\"...\", lon = \"...\")))}."
+      ),
+      i = if (length(projected)) paste0(
+        "To coarsen {.field {projected}}, first convert the position to ",
+        "latitude and longitude in decimal degrees. {.arg coords} takes no ",
+        "other unit."
       ),
       i = paste0(
         "Or remove: ",
