@@ -116,7 +116,8 @@
     if (kind %in% c("factor", "character", "logical") || col %in% linked) {
       x_clean <- x[!is.na(x)]
       n_unique_levels <- length(unique(x_clean))
-      tbl <- table(x_clean)
+      # As text, so that a factor level without rows is not counted.
+      tbl <- table(as.character(x_clean))
       freq_min <- if (length(tbl)) as.integer(min(tbl)) else NA_integer_
     }
 
