@@ -66,7 +66,10 @@ warnings.}
 
 \item{alias_names}{Hide column names. \code{FALSE} (default) keeps them;
 \code{TRUE} aliases every non-link column (linked join keys keep their
-names so the synthetic set stays joinable).}
+names so the synthetic set stays joinable). A character vector names the
+columns to alias, in whichever tables have them. A name that no table has
+stops the call with \code{masque_bad_alias_names_refusal}. A linked key named
+there keeps its name, with a \code{masque_alias_names_linked} warning.}
 
 \item{conditional}{\code{FALSE} (default), \code{TRUE} or \code{"design"}. Passed through to
 each per-table \code{\link[=mask]{mask()}} call: when \code{TRUE}, every table's numeric

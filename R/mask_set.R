@@ -78,7 +78,10 @@
 #'   (`"auto"`, `"report"`, or `"off"`).
 #' @param alias_names Hide column names. `FALSE` (default) keeps them;
 #'   `TRUE` aliases every non-link column (linked join keys keep their
-#'   names so the synthetic set stays joinable).
+#'   names so the synthetic set stays joinable). A character vector names the
+#'   columns to alias, in whichever tables have them. A name that no table has
+#'   stops the call with `masque_bad_alias_names_refusal`. A linked key named
+#'   there keeps its name, with a `masque_alias_names_linked` warning.
 #' @param conditional `FALSE` (default), `TRUE` or `"design"`. Passed through to
 #'   each per-table [mask()] call: when `TRUE`, every table's numeric
 #'   block is re-simulated within its own treatment-by-design strata so
@@ -260,6 +263,10 @@ mask_set <- function(input,
   # With alias_names = TRUE every column is aliased except the linked join
   # keys, which keep their names so the set stays joinable.
   linked_cols <- unique(unlist(lapply(link_groups, `[[`, "name")))
+  .check_set_alias_names(
+    alias_names, unique(unlist(lapply(tables, names))),
+    unlist(lapply(unname(cleaning), `[[`, "name_map")), linked_cols
+  )
 
   recipes <- vector("list", length(tables))
   synth_tables <- vector("list", length(tables))
@@ -714,9 +721,46 @@ mask_set <- function(input,
   rec
 }
 
+# Stop on a name in `alias_names` that no table has, showing the name it may
+# stand for, and warn about a linked key, whose name stays.
+.check_set_alias_names <- function(alias_names, cols, name_map, linked_cols) {
+  if (!is.character(alias_names)) {
+    return(invisible())
+  }
+  unknown <- setdiff(alias_names, cols)
+  if (length(unknown)) {
+    near <- vapply(unknown, function(nm) {
+      if (nm %in% names(name_map)) {
+        return(name_map[[nm]])
+      }
+      d <- utils::adist(nm, cols, ignore.case = TRUE)
+      if (min(d) <= max(1, nchar(nm) %/% 4L)) cols[which.min(d)] else NA_character_
+    }, character(1L))
+    near <- unique(near[!is.na(near)])
+    cli::cli_abort(c(
+      paste0(
+        "No table of the set has the column{?s} {.val {unknown}} given in ",
+        "`alias_names`."
+      ),
+      i = if (length(near)) "Did you mean {.val {near}}?"
+    ), class = c("masque_bad_alias_names_refusal", "orchestra_refusal"))
+  }
+  shown <- intersect(alias_names, linked_cols)
+  if (length(shown)) {
+    cli::cli_warn(
+      paste0(
+        "Linked key{?s} {.val {shown}} keep{?s/} {?its/their} real name{?s} ",
+        "in the clone, so that the tables join."
+      ),
+      class = "masque_alias_names_linked"
+    )
+  }
+}
+
 .table_alias_names <- function(alias_names, cols, linked_cols) {
-  if (isFALSE(alias_names)) {
-    return(FALSE)
+  # mask() refuses a value that is neither.
+  if (!isTRUE(alias_names) && !is.character(alias_names)) {
+    return(alias_names)
   }
   targets <- if (isTRUE(alias_names)) cols else alias_names
   # Never alias the names of linked join keys - they must stay findable.
