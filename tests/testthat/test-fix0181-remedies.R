@@ -34,6 +34,32 @@ test_that("the write refusal advises what clears each finding", {
   expect_identical(.audit_high_cols(mask_contacts(r)), "contact_email")
 })
 
+test_that("a flagged column that links names is cleared as advised", {
+  hosp <- sprintf("H%02d", 1:20)
+  tables <- list(
+    p = data.frame(hospital = rep(hosp, 5L), crp = 1:100 / 7),
+    h = data.frame(hospital = hosp, beds = 101:120)
+  )
+  roles <- lapply(tables, function(d) {
+    hushed(propose_roles(d, mode = "collaborate"))
+  })
+  set_of <- function(tables, roles, links) {
+    hushed(mask_set(tables, roles, mode = "collaborate", links = links,
+                    seed = 1L, quiet = TRUE))
+  }
+  e <- caught(.gate_release(set_of(tables, roles, "hospital")))$error
+  expect_s3_class(e, "masque_blocked_write")
+  expect_match(said(e), "take it out of `links` or out of the table",
+               fixed = TRUE)
+  dropped <- roles
+  dropped$h <- set_role(dropped$h, "hospital", action = "drop")
+  expect_no_error(.gate_release(set_of(tables, dropped, NULL)))
+  tables$h$hospital <- NULL
+  roles$h <- hushed(propose_roles(tables$h, mode = "collaborate"))
+  z <- caught(set_of(tables, roles, NULL))
+  expect_no_error(.gate_release(z$value))
+})
+
 test_that("a short column is not advised to be kept", {
   d <- data.frame(site = letters[1:4], rain = c(401.5, 288.2, 265.9, 571.3))
   r <- propose_roles(d, mode = "collaborate", detect = FALSE)
