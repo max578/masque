@@ -58,9 +58,12 @@ test_that("a 0.15.0 recipe prints, applies, unmasks, audits and reads back", {
     expect_no_error(
       a_old <- audit_mask(m_old, original = df, print = FALSE)
     )
+    # No grain is on record there, so the grade that reads it is left out.
+    m_bare <- m
+    m_bare@recipe@grain <- list()
     expect_identical(
       a_old$leakage_class,
-      audit_mask(m, original = df, print = FALSE)$leakage_class
+      audit_mask(m_bare, original = df, print = FALSE)$leakage_class
     )
 
     path <- withr::local_tempfile(fileext = ".rds")
