@@ -72,7 +72,8 @@ text and linked columns are held fixed:
 \item \code{same_row_joint}: rows whose every content column equals the
 original row.
 \item \code{whole_row}: clone rows equal to some original row on every
-retained column.
+retained column. A number moved by the jitter of a collaborate clone is
+read at the precision the original was recorded to.
 \item \code{rare_cross}: in the cross of visible (not aliased) categorical
 covariates and outcomes, clone cells holding one row whose
 combination is also a single row in the original.
@@ -107,7 +108,11 @@ binomial standard deviations in collaborate -> \code{medium}.
 \item Joint match excess of at least 20 points and four permutation
 standard deviations -> \code{high} (5 points -> \code{medium}); rare-cross
 excess of at least 3 cells and four standard deviations -> \code{high}
-(1 cell and three -> \code{medium}). In collaborate mode these verdicts
+(1 cell and three -> \code{medium}). A \code{whole_row} excess is \code{high} only when
+rows found once in the original also pass that limit, and \code{medium}
+otherwise. Tables where few different rows are possible, such as six
+related yes/no columns, repeat rows that many originals share, and the
+notes say so. In collaborate mode these verdicts
 raise \code{masque_high_leakage} and block package-managed writers; in
 local mode they are reported in the notes and graded \code{low}.
 \item Ignore column retained in local -> \code{low} (informational).

@@ -17,7 +17,10 @@ expect_kept <- function(a, b, mode, k = 40L) {
   r <- propose_roles(d, mode = mode, detect = FALSE)
   stopifnot(r$action == "scramble")
   got <- vapply(seq_len(k), function(seed) {
-    s <- synthetic(mask(d, r, mode = mode, seed = seed))
+    # A flag beside a measurement it decides is refused by the whole-row check.
+    s <- synthetic(suppressWarnings(
+      mask(d, r, mode = mode, seed = seed), classes = "masque_high_leakage"
+    ))
     stats::cor(s$a, s$b)
   }, numeric(1L))
   off <- abs(mean(got) - stats::cor(a, b))

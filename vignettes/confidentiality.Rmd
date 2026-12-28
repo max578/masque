@@ -685,9 +685,14 @@ it when you use those.
 Each column is also graded on how far its row-by-row match with the
 original exceeds what chance gives.
 `attr(audit_mask(m, print = FALSE), "joint")` holds the table-level checks: rows whose every
-re-simulated column equals the original, and rare combinations of
-retained values. A
-HIGH table-level finding blocks the writers as a column finding does.
+re-simulated column equals the original, clone rows found anywhere in the
+original, and rare combinations of retained values. A
+HIGH table-level finding blocks the writers as a column finding does. Two
+kinds of table give a collaborate clone made largely of real rows, which is
+refused: numeric columns computed from one another, such as one yield in three
+units, and a yes/no column beside a precise measurement that it largely
+decides. Keep one of the columns, give one the action `noise`, or use the
+default mode.
 
 An outcome left at `keep` in the default or collaborate mode hands over
 the real responses, so it audits HIGH:

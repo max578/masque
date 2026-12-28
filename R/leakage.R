@@ -452,6 +452,11 @@
     )
     # One row is the smallest step a share can take.
     st$sd <- pmax(st$sd, 100 / n)
+    # Where few different rows are possible, a clone repeats rows that many
+    # originals share, as a fresh sample would.
+    copies <- .excess_clears(
+      st$observed[3L] - st$baseline[3L], st$sd[3L], .AUDIT_THRESHOLDS$joint_high
+    )
     labels <- c(same_row_joint = "same-row joint match",
                 whole_row = "whole-row match")
     for (k in seq_along(labels)) {
@@ -461,7 +466,8 @@
         observed = st$observed[k], baseline = st$baseline[k],
         sd = st$sd[k], label = labels[[k]], unit = "%",
         high = .AUDIT_THRESHOLDS$joint_high,
-        medium = .AUDIT_THRESHOLDS$joint_medium, collab = collab
+        medium = .AUDIT_THRESHOLDS$joint_medium, collab = collab,
+        shared = k == 2L && !copies
       )
     }
   }
@@ -521,9 +527,9 @@
 }
 
 # One graded table-level row. Local mode reports the verdict in the notes but
-# grades it low.
+# grades it low. `shared` holds a high verdict to medium.
 .joint_row <- function(check, cols, observed, baseline, sd, label, unit,
-                       high, medium, collab) {
+                       high, medium, collab, shared = FALSE) {
   excess <- observed - baseline
   verdict <- if (.excess_clears(excess, sd, high)) {
     "high"
@@ -537,6 +543,10 @@
     paste0("%s ", fmt, " vs chance ", fmt, " (sd %.1f)"),
     label, observed, baseline, sd
   )
+  if (shared && verdict == "high") {
+    verdict <- "medium"
+    notes <- paste0(notes, "; rows that several originals share")
+  }
   if (!collab && verdict != "low") {
     notes <- sprintf(
       "%s; %s when shared (null or collaborate mode)", notes, toupper(verdict)
@@ -560,6 +570,9 @@
     x <- if (is.null(map)) .audit_values(df[[cols[j]]]) else
       .level_key(df[[cols[j]]])
     y <- .audit_values(.audit_original_space(synth[[cols[j]]], map))
+    if (is.null(map) && is.numeric(x) && is.numeric(y)) {
+      y <- .undo_jitter(y, x)
+    }
     if (is.character(x) != is.character(y)) {
       x <- as.character(x)
       y <- as.character(y)
@@ -575,8 +588,27 @@
   )
 }
 
-# Same-row joint and whole-row shares (percent of rows) of the clone and of
-# clones whose content columns are independent permutations of the original.
+# Clone numbers `y` within half a measurement step of a value of `x`, read as
+# that value: the jitter of a collaborate clone moves them no further. Whole
+# numbers are rounded after the jitter and are left as they are.
+.undo_jitter <- function(y, x) {
+  step <- .detect_resolution(x[is.finite(x)])
+  ok <- which(is.finite(y))
+  if (step <= 0 || .is_whole_valued(x) || !length(ok)) {
+    return(y)
+  }
+  ref <- sort(unique(x[is.finite(x)]))
+  middle <- (ref[-1L] + ref[-length(ref)]) / 2
+  near <- ref[findInterval(y[ok], middle) + 1L]
+  # The tolerance covers rounding in the last digits.
+  hit <- abs(near - y[ok]) <= step / 2 * (1 + 1e-6)
+  y[ok[hit]] <- near[hit]
+  y
+}
+
+# Shares (percent of rows) of the clone and of clones whose content columns are
+# independent permutations of the original: rows that match their own original
+# row, rows found anywhere in it, and rows found there exactly once.
 .joint_match_stats <- function(orig, clone, content, groups, fixed) {
   n <- nrow(orig)
   same_row <- function(cand) {
@@ -597,7 +629,17 @@
     }
     mean(.rows_found(cand, orig))
   }
-  observed <- c(same_row(clone), whole_row(clone))
+  ids <- .row_group_id(as.list(orig))
+  once <- orig[tabulate(ids)[ids] == 1L]
+  row_found_once <- function(cand) {
+    if (!nrow(once)) return(0)
+    if (unique_key) return(whole_row(cand))
+    mean(.rows_found(cand, once))
+  }
+  shares <- function(cand) {
+    c(same_row(cand), whole_row(cand), row_found_once(cand))
+  }
+  observed <- shares(clone)
   draws <- vapply(seq_len(.AUDIT_PERMUTATIONS), function(b) {
     cand <- data.table::copy(orig)
     for (col in content) {
@@ -606,8 +648,8 @@
         value = orig[[col]][.permute_rows(n, groups[[col]])]
       )
     }
-    c(same_row(cand), whole_row(cand))
-  }, numeric(2L))
+    shares(cand)
+  }, numeric(3L))
   list(
     observed = 100 * observed,
     baseline = 100 * rowMeans(draws),

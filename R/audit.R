@@ -49,7 +49,8 @@
 #'   \item `same_row_joint`: rows whose every content column equals the
 #'     original row.
 #'   \item `whole_row`: clone rows equal to some original row on every
-#'     retained column.
+#'     retained column. A number moved by the jitter of a collaborate clone is
+#'     read at the precision the original was recorded to.
 #'   \item `rare_cross`: in the cross of visible (not aliased) categorical
 #'     covariates and outcomes, clone cells holding one row whose
 #'     combination is also a single row in the original.
@@ -84,7 +85,11 @@
 #'   \item Joint match excess of at least 20 points and four permutation
 #'     standard deviations -> `high` (5 points -> `medium`); rare-cross
 #'     excess of at least 3 cells and four standard deviations -> `high`
-#'     (1 cell and three -> `medium`). In collaborate mode these verdicts
+#'     (1 cell and three -> `medium`). A `whole_row` excess is `high` only when
+#'     rows found once in the original also pass that limit, and `medium`
+#'     otherwise. Tables where few different rows are possible, such as six
+#'     related yes/no columns, repeat rows that many originals share, and the
+#'     notes say so. In collaborate mode these verdicts
 #'     raise `masque_high_leakage` and block package-managed writers; in
 #'     local mode they are reported in the notes and graded `low`.
 #'   \item Ignore column retained in local -> `low` (informational).
