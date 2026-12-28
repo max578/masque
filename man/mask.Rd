@@ -179,11 +179,11 @@ search.}
 \item{events}{Optional linked time-to-event outcomes. One spec per group of
 linked events, \code{list(time = c(...), status = c(...))}, with the time and
 status columns listed in the order the events occur; pass several specs
-as a list. Every column must have role \code{outcome} and action \code{scramble},
-times must be numeric and in order in \code{df}, status columns must hold
+as a list. Every column must have role \code{outcome} and action \code{scramble} or
+\code{noise}, times must be numeric and in order in \code{df}, status columns must hold
 whole-numbered codes, and none may be missing. The times are turned into
 gaps between successive events, the rows' status patterns are permuted
-(within treatment when \code{conditional = TRUE}), and the gaps are
+(within treatment when \code{conditional = TRUE}), and scrambled gaps are
 re-simulated within each status pattern by the empirical copula, then
 summed back into times. Times therefore stay ordered, a gap that every
 row of a pattern holds at zero stays zero, and the count of each status
@@ -196,7 +196,14 @@ which keeps its order and its zero gaps. The recipe records how many
 rows were capped. A pattern with fewer than five rows draws each of its
 free gaps from every pattern in which that gap is free, with a
 \code{masque_events_pooled} warning; when no other pattern has the gap free,
-\code{mask()} stops. No hazard model is fitted and no covariate-to-event
+\code{mask()} stops.
+
+With the action \code{noise}, the default in null mode, each gap is drawn as
+noise instead, over all the rows whose status pattern has it, from its own
+summary or on the standard scale (see \code{noise}). The times stay ordered, a
+gap that is zero in a pattern stays zero, and no time is capped. The status
+patterns are the real ones, moved between rows, so the clone shows how many
+rows have each pattern. In both cases no hazard model is fitted and no covariate-to-event
 relation is kept.}
 
 \item{grain}{Single logical (default \code{TRUE}). Synthesise each column at

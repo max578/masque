@@ -607,6 +607,11 @@ on that row, except by chance. No
 hazard model is fitted, and the clone keeps no relation between a
 covariate and the events.
 
+In a default clone the same declaration keeps the times in order and the
+pattern counts exact, and draws each gap from a summary of its own: the 1st
+percentile, the deciles and the 99th percentile. The status patterns are the
+real ones, moved between rows.
+
 ### The leakage audit, and a refused write
 
 `audit_mask()` inspects the synthetic against the original and grades

@@ -26,6 +26,11 @@ clone made with 0.18.0 or earlier, make a new one.
 
 ## Behaviour changes
 
+* Event times declared to `events` in a default clone are drawn from a summary
+  of each gap between events, as other noise columns are. They were resampled,
+  so about three quarters of the clone's times were real follow-up times, and
+  the longest one often among them. Make such clones again. The times stay in
+  order and the count of each status pattern stays exact.
 * A call without `seed` now draws a fresh 256-bit key, so two calls give two
   clones and `set.seed()` no longer repeats one. The recipe holds the key.
   Pass it as `seed` to repeat the clone. An integer seed gives the same

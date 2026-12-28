@@ -105,7 +105,9 @@
 }
 
 # `strata`: NULL (arm-blind) or the row strata patterns are permuted in.
-.synthesise_events <- function(df, spec, strata, jitter, min_stratum) {
+# `noise`: NULL, or the draw ("summary", "standard") when the times are noise.
+.synthesise_events <- function(df, spec, strata, jitter, min_stratum,
+                               noise = NULL) {
   n <- nrow(df)
   k <- length(spec$time)
 
@@ -133,10 +135,24 @@
   # Re-simulate free gaps within each stratum x pattern cell ------------------
   free_in <- function(rows) colSums(gaps[rows, , drop = FALSE] != 0) > 0L
   gaps_new <- matrix(0, nrow = n, ncol = k)
+  notes <- character()
+  if (!is.null(noise)) {
+    # Each free gap is drawn over all the rows whose status pattern has it.
+    for (j in seq_len(k)) {
+      pool <- .gap_pool(gaps, pattern, j)
+      if (!length(pool)) next
+      drawn <- .noise_column(
+        gaps[pool, j], noise, prefix = "",
+        name = sprintf("Gap %d of %s", j, paste(spec$time, collapse = ", "))
+      )
+      gaps_new[pattern_new %in% pattern[pool], j] <- drawn$x
+      notes <- c(notes, drawn$note)
+    }
+  }
   # Longest observed final time of the rows each draw came from.
   cap <- rep(Inf, n)
   pooled <- character()
-  for (cl in unique(cell)) {
+  for (cl in if (is.null(noise)) unique(cell)) {
     rows_new <- which(cell == cl)
     rows_obs <- which(cell_obs == cl)
     free <- free_in(rows_obs)
@@ -207,6 +223,7 @@
   pooled <- sort(unique(pooled))
   list(
     columns = out,
+    notes   = notes,
     report  = list(
       time     = spec$time,
       status   = spec$status,
@@ -214,7 +231,8 @@
       patterns = length(unique(pattern)),
       pooled   = pooled,
       clipped  = capped$clipped,
-      rescaled = capped$rescaled
+      rescaled = capped$rescaled,
+      noise    = noise
     )
   )
 }
@@ -259,6 +277,17 @@
 
 # One recipe/print line for an event report.
 .event_report_line <- function(er) {
+  if (!is.null(er$noise)) {
+    return(sprintf(
+      paste0(
+        "linked events %s: gaps drawn from %s, status patterns moved ",
+        "between rows%s."
+      ),
+      paste(er$time, collapse = " -> "),
+      if (er$noise == "standard") "a fixed scale" else "a summary",
+      if (isTRUE(er$strata)) ", within treatment" else ""
+    ))
+  }
   line <- sprintf(
     "linked events %s re-simulated as gaps within %d status pattern%s%s",
     paste(er$time, collapse = " -> "), er$patterns,

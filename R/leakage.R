@@ -23,6 +23,7 @@
   unit_grain <- Filter(function(g) identical(g$synthesised, "unit"), grain)
   grained <- unlist(lapply(unit_grain, `[[`, "cols"), use.names = FALSE)
   row_grain <- Filter(function(g) identical(g$synthesised, "row"), grain)
+  events <- .prop_or(rec, "events", list())
   allow_kept_outcome <- S7::prop_exists(rec, "allow_kept_outcome") &&
     isTRUE(rec@allow_kept_outcome)
 
@@ -146,7 +147,12 @@
       two_valued = two_valued || by_excess,
       allow_kept_outcome = allow_kept_outcome,
       row_grain = Filter(function(g) col %in% g$cols, row_grain),
-      value_set = value_set, linked = col %in% linked
+      value_set = value_set, linked = col %in% linked,
+      event = if (col %in% unlist(lapply(events, `[[`, "status"))) {
+        "status"
+      } else if (col %in% unlist(lapply(events, `[[`, "time"))) {
+        "time"
+      }
     )
     tracked <- c(row_track$within, row_track$all)
     if (isTRUE(abs(row_track$within) >= .AUDIT_THRESHOLDS$row_cor_within_medium) ||
@@ -793,7 +799,7 @@
                          leakage_class, exact_match_pct, freq_min,
                          coarsened = FALSE, same = NULL, two_valued = FALSE,
                          allow_kept_outcome = FALSE, row_grain = list(),
-                         value_set = NULL, linked = FALSE) {
+                         value_set = NULL, linked = FALSE, event = NULL) {
   collab <- .shareable_mode(mode)
   bits <- character()
   if (pii && !isTRUE(coarsened)) bits <- c(bits, "PII-pattern column name")
@@ -837,7 +843,11 @@
     bits <- c(bits, "date/time row-permuted")
   }
   if (identical(action, "noise") && !isTRUE(linked)) {
-    bits <- c(bits, "independent draws (noise)")
+    bits <- c(bits, switch(event %||% "none",
+      status = "linked event: real status patterns, moved between rows",
+      time = "linked event: sum of gaps, each drawn on its own (noise)",
+      none = "independent draws (noise)"
+    ))
   }
   if (alias_status == "passthrough" && role == "treatment" && collab) {
     bits <- c(bits, "treatment passthrough in a clone meant to be shared (unexpected)")
