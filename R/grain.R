@@ -213,7 +213,9 @@
     obs <- !is.na(x)
     if (is.factor(new_unit[[cl]])) {
       # Coded noise levels replace the original vocabulary.
-      x <- factor(x, levels = levels(new_unit[[cl]]))
+      x <- factor(
+        x, levels = levels(new_unit[[cl]]), ordered = is.ordered(new_unit[[cl]])
+      )
     } else if (is.character(new_unit[[cl]]) && !is.character(x)) {
       x <- as.character(x)
     }

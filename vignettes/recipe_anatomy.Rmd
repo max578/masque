@@ -205,7 +205,9 @@ predictions pass through both functions unchanged. A numeric treatment
 that was aliased is mapped both ways, and `unmask()` returns its exact
 original values. `apply_recipe()` returns an aliased factor with the
 clone's levels in the clone's order, so a model fitted on
-the translated original has the same reference level as on the clone.
+the translated original has the same reference level as on the clone. An
+ordered factor that was coded comes back unordered from `apply_recipe()`, as
+it is in the clone, and `unmask()` restores its order.
 
 ### Fail-closed translation
 

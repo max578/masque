@@ -350,6 +350,11 @@ within a design unit gets one draw per unit. The default for these
 roles in null mode.}
 }
 
+An ordered factor whose levels are replaced by codes is an unordered factor
+in the clone and after \code{\link[=apply_recipe]{apply_recipe()}}, because codes are given out at
+random. \code{\link[=unmask]{unmask()}} restores the order. Use \code{keep} if your code depends on
+the order.
+
 Summary noise needs at least 12 distinct finite values, since eleven or
 fewer are recovered exactly from the eleven summary points. A numeric or
 date column with fewer takes the standard draw instead, which is on a fixed

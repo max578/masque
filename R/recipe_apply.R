@@ -190,7 +190,8 @@ unmask <- function(x, rec, column = NULL) {
       out[[col]] <- .apply_level_map_inverse(
         out[[col]], rec@level_maps[[col]],
         col = col,
-        target_class = rec@storage_classes[[col]]
+        target_class = rec@storage_classes[[col]],
+        factor_levels = rec@factor_meta[[col]]$levels
       )
     }
     # Restore the original column names last, after the level maps have
@@ -257,7 +258,8 @@ unmask <- function(x, rec, column = NULL) {
     return(.apply_level_map_inverse(
       x, rec@level_maps[[column]],
       col = column,
-      target_class = rec@storage_classes[[column]]
+      target_class = rec@storage_classes[[column]],
+      factor_levels = rec@factor_meta[[column]]$levels
     ))
   }
 
@@ -372,8 +374,10 @@ unmask <- function(x, rec, column = NULL) {
 }
 
 # Internal: synthetic-label -> original-label. Fail-closed (see forward).
+# `target_class` and `factor_levels` are those of the original column.
 .apply_level_map_inverse <- function(val, map, col = NULL,
-                                     target_class = NULL) {
+                                     target_class = NULL,
+                                     factor_levels = NULL) {
   inv <- stats::setNames(names(map), unname(map))
   if (is.factor(val) || is.character(val) || is.logical(val)) {
     val_chr <- as.character(val)
@@ -399,6 +403,11 @@ unmask <- function(x, rec, column = NULL) {
       return(num)
     }
     if (is.factor(val)) {
+      if ("ordered" %in% target_class) {
+        # The map of a linked column is in text order, not the factor's own.
+        own <- union(factor_levels, stats::na.omit(new_chr))
+        return(factor(new_chr, levels = own, ordered = TRUE))
+      }
       factor(new_chr, levels = unname(inv))
     } else {
       new_chr

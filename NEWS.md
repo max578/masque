@@ -6,6 +6,11 @@ clone made with 0.18.0 or earlier, make a new one.
 
 ## Breaking changes
 
+* An ordered factor is unordered in a default clone, as it already was after
+  `apply_recipe()`, so a model has the same terms on both tables. Its codes are
+  given out at random, so their order meant nothing. Comparisons such as
+  `x > "low"` no longer work on the clone. `unmask()` now gives the order back.
+  Use the action `keep` if your code needs it.
 * `conform_table(types = "auto")` turns a text column into dates only when it
   holds plain dates. It used to turn timestamps into dates and drop the time of
   day. A text timestamp is now a factor or stays text, so a default clone codes

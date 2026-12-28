@@ -228,7 +228,8 @@ test_that("a column keeps its class, levels, time zone and units", {
     expect_s3_class(s$wait, "difftime")
     expect_identical(units(s$wait), "hours", info = md)
     expect_s3_class(s$sown, "Date")
-    expect_true(is.ordered(s$grade), info = md)
+    # The codes of a null clone have no order.
+    expect_identical(is.ordered(s$grade), md == "local", info = md)
     expect_identical(nlevels(s$grade), 3L, info = md)
   }
   s <- kept_clone(d)

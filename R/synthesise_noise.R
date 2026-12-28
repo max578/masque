@@ -45,8 +45,9 @@
     }
     drawn <- rep(NA_character_, length(x))
     drawn[obs] <- codes[.noise_index(length(codes), n_obs)]
+    # Codes are assigned at random, so an ordered factor loses its order.
     out <- if (is.factor(x)) {
-      factor(drawn, levels = codes, ordered = is.ordered(x))
+      factor(drawn, levels = codes)
     } else {
       drawn
     }

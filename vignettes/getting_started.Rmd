@@ -90,7 +90,8 @@ In more detail, the default clone:
   column with fewer than 12 distinct values, such as a score from 1 to 5, is
   drawn on a fixed scale that ignores the values, and `mask()` warns.
 * draws each categorical covariate uniformly over its levels, relabelled as
-  codes such as `soil_L001`. A logical column is drawn uniformly over the
+  codes such as `soil_L001`. An ordered factor becomes unordered, because the
+  codes are given out at random. A logical column is drawn uniformly over the
   values it holds.
 * draws a column that is constant within a design unit, such as a
   site-level rainfall, once per unit, from the percentiles of the unit
