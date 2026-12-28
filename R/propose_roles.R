@@ -100,8 +100,8 @@
 #'    Missing cells count as rows, so a comment column that is more than half
 #'    empty is not recognised: give it the role `text` yourself.
 #' 8. Unsupported classes -> role `other`, action `keep`, with a note.
-#' 9. Everything else -> role `covariate`, action `scramble`. Re-role
-#'    other response variables as `outcome`.
+#' 9. Everything else -> role `covariate`, action `scramble`, or `alias` for
+#'    labels in collaborate mode. Re-role other response variables as `outcome`.
 #'
 #' No outcome is required: with no column roled `outcome`, the copula
 #' simply re-simulates all scrambled numeric columns jointly.
@@ -139,8 +139,9 @@
 #' Since masque 0.9.1, high-confidence environment columns detected by
 #' [detect_design()] are promoted to role `design`. In local mode their values
 #' remain byte-identical. In null and collaborate mode categorical
-#' environment labels default to `alias`, which preserves row assignment and
-#' factor codes while hiding the vocabulary. Numeric environment columns default to `keep` and
+#' environment labels default to `alias`, which hides the vocabulary and keeps
+#' which rows share an environment. The codes are given out at random, so the
+#' order of the levels changes. Numeric environment columns default to `keep` and
 #' raise a `masque_environment_disclosure` warning for explicit review.
 #'
 #' In collaborate mode a weak or competing environment candidate with labels

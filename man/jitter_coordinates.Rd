@@ -36,7 +36,10 @@ row independently (the pre-0.10.0 behaviour). See the section above.}
 
 \item{min_km, max_km}{Inner and outer radii of the donut, in kilometres
 (used when \code{method = "donut"}). Every site moves at least \code{min_km} and at
-most \code{max_km}, to within 0.1 per cent.}
+most \code{max_km}, computed on a sphere. On the ellipsoid of the Earth the
+distance is within 1 per cent of that, up to 80 degrees of latitude and for
+radii up to 20 km. Near the equator a site can move 0.7 per cent less than
+\code{min_km}.}
 
 \item{sd_km}{Per-axis standard deviation in kilometres (used when
 \code{method = "gaussian"}).}
@@ -84,8 +87,8 @@ of points can move much further than intended.
 }
 \details{
 The displacement is computed in kilometres and converted to degrees with a
-\code{cos(latitude)} correction on longitude, so the true ground distance matches
-the requested magnitude at any latitude. Each candidate is checked against a
+\code{cos(latitude)} correction on longitude, so the ground distance stays close
+to the requested magnitude at any latitude. Each candidate is checked against a
 land mask and re-drawn until it falls on land, so a coastal point is never
 pushed offshore. The original NA pattern is preserved cell-by-cell and the
 two axes stay paired (if either coordinate is missing, both are set to NA).

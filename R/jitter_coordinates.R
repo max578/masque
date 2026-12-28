@@ -12,8 +12,8 @@
 #' of points can move much further than intended.
 #'
 #' The displacement is computed in kilometres and converted to degrees with a
-#' `cos(latitude)` correction on longitude, so the true ground distance matches
-#' the requested magnitude at any latitude. Each candidate is checked against a
+#' `cos(latitude)` correction on longitude, so the ground distance stays close
+#' to the requested magnitude at any latitude. Each candidate is checked against a
 #' land mask and re-drawn until it falls on land, so a coastal point is never
 #' pushed offshore. The original NA pattern is preserved cell-by-cell and the
 #' two axes stay paired (if either coordinate is missing, both are set to NA).
@@ -124,7 +124,10 @@
 #' @param method `"donut"` (default) or `"gaussian"`.
 #' @param min_km,max_km Inner and outer radii of the donut, in kilometres
 #'   (used when `method = "donut"`). Every site moves at least `min_km` and at
-#'   most `max_km`, to within 0.1 per cent.
+#'   most `max_km`, computed on a sphere. On the ellipsoid of the Earth the
+#'   distance is within 1 per cent of that, up to 80 degrees of latitude and for
+#'   radii up to 20 km. Near the equator a site can move 0.7 per cent less than
+#'   `min_km`.
 #' @param sd_km Per-axis standard deviation in kilometres (used when
 #'   `method = "gaussian"`).
 #' @param on_land Controls the land constraint. `TRUE` (default) rejects any

@@ -127,8 +127,8 @@ rows -> role \code{text}; kept in local mode, dropped in collaborate mode.
 Missing cells count as rows, so a comment column that is more than half
 empty is not recognised: give it the role \code{text} yourself.
 \item Unsupported classes -> role \code{other}, action \code{keep}, with a note.
-\item Everything else -> role \code{covariate}, action \code{scramble}. Re-role
-other response variables as \code{outcome}.
+\item Everything else -> role \code{covariate}, action \code{scramble}, or \code{alias} for
+labels in collaborate mode. Re-role other response variables as \code{outcome}.
 }
 
 No outcome is required: with no column roled \code{outcome}, the copula
@@ -169,8 +169,9 @@ are listed in \code{attr(roles, "design")@recommended_roles} with
 Since masque 0.9.1, high-confidence environment columns detected by
 \code{\link[=detect_design]{detect_design()}} are promoted to role \code{design}. In local mode their values
 remain byte-identical. In null and collaborate mode categorical
-environment labels default to \code{alias}, which preserves row assignment and
-factor codes while hiding the vocabulary. Numeric environment columns default to \code{keep} and
+environment labels default to \code{alias}, which hides the vocabulary and keeps
+which rows share an environment. The codes are given out at random, so the
+order of the levels changes. Numeric environment columns default to \code{keep} and
 raise a \code{masque_environment_disclosure} warning for explicit review.
 
 In collaborate mode a weak or competing environment candidate with labels

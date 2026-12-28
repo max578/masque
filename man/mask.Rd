@@ -380,8 +380,9 @@ however many rows it has, and its clone can leave the range 1 to 5. For a
 column constant within a design unit, the values counted are those of the
 units. A logical column needs 12 observed cells.
 
-The NA mask of every retained column is preserved cell-by-cell. In a noise
-column \code{NaN}, \code{Inf} and \code{-Inf} cells also stay in place. Convert a
+The NA mask of every retained column is preserved cell-by-cell. A \code{NaN} cell
+counts as missing and becomes \code{NA}. In a noise column \code{Inf} and \code{-Inf} cells
+also stay in place. Convert a
 \code{POSIXlt} column with \code{\link[=as.POSIXct]{as.POSIXct()}} first. An \code{integer64} column that
 would be read (any action other than \code{keep} or \code{drop}) is refused with
 \code{masque_integer64_refusal}; convert it with \code{as.numeric()} or

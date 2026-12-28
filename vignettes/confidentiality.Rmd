@@ -849,8 +849,8 @@ purpose-built alternatives.
 geographic-masking jitter. The default donut scheme displaces every site by a random distance drawn uniformly by area from an annulus, in a random
 direction, and re-draws until the point falls on land, so a coastal site
 is never pushed offshore. The longitude step is corrected by
-`cos(latitude)` so the ground distance matches the requested kilometres at
-any latitude, and the NA pattern and the latitude/longitude pairing are
+`cos(latitude)` so the ground distance stays close to the requested
+kilometres at any latitude, and the NA pattern and the latitude/longitude pairing are
 preserved.
 
 ```{r geo-coords, eval = requireNamespace("maps", quietly = TRUE)}

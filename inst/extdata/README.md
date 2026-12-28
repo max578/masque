@@ -7,5 +7,5 @@ values unchanged.
   (1995). `john_alpha.md` gives the source and the columns. Used in the
   examples and vignettes.
 - `met_set/`: two tables from a multi-environment soybean trial.
-  `met_set/README.md` gives the source and the columns. Used in the examples
-  of `mask_set()` and `masque()`.
+  `met_set/README.md` gives the source and the columns. Used in the
+  vignettes, to mask a folder with `mask_set()`.

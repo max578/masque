@@ -97,8 +97,9 @@ In more detail, the default clone:
   site-level rainfall, once per unit, from the percentiles of the unit
   values.
 * is audited for leakage when it is made.
-* keeps the missing values in the same cells, and each column's storage
-  class.
+* keeps the missing values in the same cells. Numbers stay numbers and dates
+  stay dates, but a numeric treatment, such as a dose, and a logical design
+  column become text codes.
 * drops columns that look like identifiers (by name, such as `plot_id`),
   columns whose names suggest personal information (`email`, `phone`,
   `owner`) or a position (`lat`, `site_lon`), free text (a character column

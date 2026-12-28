@@ -84,8 +84,9 @@
 #' column constant within a design unit, the values counted are those of the
 #' units. A logical column needs 12 observed cells.
 #'
-#' The NA mask of every retained column is preserved cell-by-cell. In a noise
-#' column `NaN`, `Inf` and `-Inf` cells also stay in place. Convert a
+#' The NA mask of every retained column is preserved cell-by-cell. A `NaN` cell
+#' counts as missing and becomes `NA`. In a noise column `Inf` and `-Inf` cells
+#' also stay in place. Convert a
 #' `POSIXlt` column with [as.POSIXct()] first. An `integer64` column that
 #' would be read (any action other than `keep` or `drop`) is refused with
 #' `masque_integer64_refusal`; convert it with `as.numeric()` or
