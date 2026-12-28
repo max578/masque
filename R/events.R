@@ -125,7 +125,7 @@
   # pattern counts (per stratum) are exact and no real row keeps its own.
   grp <- if (is.null(strata)) rep("all", n) else as.character(strata)
   perm <- seq_len(n)
-  for (idx in split(seq_len(n), grp)) {
+  for (idx in split(seq_len(n), factor(grp, .draw_order(unique(grp))))) {
     perm[idx] <- idx[.draw_perm(length(idx))]
   }
   pattern_new <- pattern[perm]

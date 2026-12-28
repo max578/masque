@@ -686,7 +686,7 @@ mask_set <- function(input,
 
     union_vals <- sort(unique(unlist(lapply(g$tables, function(nm) {
       .level_key(stats::na.omit(tables[[nm]][[col]]))
-    }))))
+    }))), method = "radix")
     if (!length(union_vals)) next
 
     # A second link on the same name continues the numbering of the first.

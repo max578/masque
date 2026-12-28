@@ -71,7 +71,9 @@ A recipe holds:
 - `masque_version`, `created_at`, `mode`: provenance.
 - `seed` or `key`: the integer seed of the call, or the 256-bit key that was
   drawn when no seed was given. Passed back as `seed`, either one repeats the
-  clone and its alias maps, so keep it as private as the maps.
+  clone and its alias maps, so keep it as private as the maps. A key does so
+  in every session. An integer needs one that sorts text the same way, where
+  labels mix case or hold punctuation.
 - `roles`: each column's role and action, with the original column names and
   each column's range or number of levels.
 - `conditional`, `ladder`, `conditioning_cols`, `conditioning_used`,

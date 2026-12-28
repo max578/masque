@@ -87,6 +87,9 @@ read_set <- function(input, sheets = NULL, pattern = NULL) {
       i = "Pass a {.arg pattern} to match other extensions."
     ))
   }
+  # list.files() sorts by the session's collation, and links and table seeds
+  # follow the order of the tables.
+  files <- sort(files, method = "radix")
   nms <- tools::file_path_sans_ext(basename(files))
   if (anyDuplicated(nms)) {
     dup <- nms[duplicated(nms)]

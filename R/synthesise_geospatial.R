@@ -136,7 +136,8 @@ synthesise_geospatial <- function(synth, original,
       o[[lat_col]], o[[lon_col]],
       sep = "\u0001"
     )
-    tab <- table(o$.key)
+    # The C order, so that a seed gives one result in every session.
+    tab <- table(factor(o$.key, sort(unique(o$.key), method = "radix")))
     keys <- strsplit(names(tab), "\u0001", fixed = TRUE)
     sites <- data.frame(
       anchor = vapply(keys, `[`, character(1L), 1L),

@@ -62,8 +62,10 @@ With \code{NULL} each call draws a fresh 256-bit key from the operating system,
 so two calls give two clones, whatever \code{set.seed()} was called before. The
 recipe holds the key; pass it as \code{seed} to repeat the clone
 (\code{\link[=reveal_maps]{reveal_maps()}} shows it). An integer repeats the clone for the same
-generator kind (see \code{\link[=RNGkind]{RNGkind()}}), but it can be found from the clone
-alone, and it gives away every alias map. Use one only for a clone that
+generator kind (see \code{\link[=RNGkind]{RNGkind()}}) and, where labels mix case or hold
+punctuation, in a session that sorts text the same way
+(\code{Sys.getlocale("LC_COLLATE")}). It can also be found from the clone
+alone, and then gives away every alias map. Use one only for a clone that
 stays with the owner.}
 
 \item{clean}{Label and column-name hygiene before masking, passed to

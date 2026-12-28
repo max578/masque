@@ -534,9 +534,11 @@ control_table <- function(ctl, kind = c("null", "negative", "positive"), i = 1L)
   invisible(NULL)
 }
 
-# The levels of `on` as character, in sorted order.
+# The levels of `on` as character: numbers in their order, labels in C order,
+# since a factor may hold the order of the session that made it.
 .control_levels <- function(x) {
-  .level_key(sort(unique(x[!is.na(x)])))
+  if (is.factor(x)) x <- as.character(x)
+  .level_key(sort(unique(x[!is.na(x)]), method = "radix"))
 }
 
 # Share of strata in which `on` holds at most one distinct value.

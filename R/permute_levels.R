@@ -24,8 +24,9 @@ permute_levels <- function(x) {
     if (length(lvls) <= 1L) {
       return(list(x = x, map = stats::setNames(lvls, lvls)))
     }
-    perm <- lvls[.draw_perm(length(lvls))]
-    map <- stats::setNames(perm, lvls)
+    drawn <- .draw_order(lvls, held = lvls)
+    perm <- drawn[.draw_perm(length(lvls))]
+    map <- stats::setNames(perm[match(lvls, drawn)], lvls)
     out <- factor(.map_lookup(map, as.character(x)), levels = lvls)
     return(list(x = out, map = map))
   }

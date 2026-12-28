@@ -42,6 +42,16 @@ with_rng_state <- function(seed, expr) {
   if (is.null(.stream$perm)) sample.int(n) else .stream$perm(n)
 }
 
+# `labels` in the order they take their codes and draws. Under a key it is the C
+# order, whatever the session's collation. An integer seed takes them as `held`,
+# by default in the session's order, as 0.18.0 did.
+.draw_order <- function(labels, held = sort(labels)) {
+  if (is.null(.stream$perm)) {
+    return(held)
+  }
+  sort(labels, method = "radix", na.last = TRUE)
+}
+
 # Keys ------------------------------------------------------------------------
 
 # A key is 256 bits written as 64 hexadecimal digits.

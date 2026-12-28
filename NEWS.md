@@ -107,6 +107,14 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* The key of a recipe, passed as `seed`, gives the same codes in every session.
+  A session that sorts text in another order gave other codes to labels of
+  mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to
+  the wrong labels. Links of a set, the order of the files in a folder,
+  `synthesise_geospatial()` and drawn control effects no longer depend on that
+  order either. An integer seed still does for the codes of a single table, as in
+  0.18.0. Drawn effects change where labels mix case, and where `on` is a factor
+  whose levels are not in alphabetical order.
 * Two tables join on a numeric key that is stored as integer in one and as
   decimal in the other. Keys such as 100000 or 200000 got two codes and lost
   their rows.

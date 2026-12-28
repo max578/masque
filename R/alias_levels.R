@@ -61,7 +61,9 @@ alias_levels <- function(x, prefix) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }
     alias_pool <- .alias_pool(prefix, length(lvls))
-    map <- stats::setNames(alias_pool[.alias_order(length(lvls))], lvls)
+    drawn <- .draw_order(lvls, held = lvls)
+    codes <- alias_pool[.alias_order(length(lvls))]
+    map <- stats::setNames(codes[match(lvls, drawn)], lvls)
     out <- factor(.map_lookup(map, as.character(x)), levels = alias_pool)
     return(list(x = out, map = map))
   }
@@ -70,7 +72,7 @@ alias_levels <- function(x, prefix) {
   }
   if (is.character(x) || is.logical(x)) {
     x_chr <- as.character(x)
-    uvals <- sort(unique(stats::na.omit(x_chr)))
+    uvals <- .draw_order(unique(stats::na.omit(x_chr)))
     if (length(uvals) == 0L) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }

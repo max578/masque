@@ -295,10 +295,10 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
   single <- names(tab)[small]
   if (sum(seen[small]) < floor) {
     v[v %in% single] <- NA_character_
-    return(factor(v))
+  } else {
+    v[v %in% single] <- ".singleton"
   }
-  v[v %in% single] <- ".singleton"
-  factor(v)
+  factor(v, .draw_order(unique(stats::na.omit(v))))
 }
 
 #' Shifts for the dropped terms
@@ -329,7 +329,8 @@ synthesise_numeric_conditional <- function(x_num, groups, min_stratum = 5L,
   }
   # The stratum enters the fit, except when a stratum column is itself
   # shifted (fallback rows), where it would absorb that effect.
-  key <- factor(.conditioning_groups(df, used))
+  key <- .conditioning_groups(df, used)
+  key <- factor(key, .draw_order(unique(key)))
   with_stratum <- nlevels(key) >= 2L && !any(used %in% shifted)
   terms <- lapply(shifted, function(term) .shift_term(df, term))
   names(terms) <- shifted
