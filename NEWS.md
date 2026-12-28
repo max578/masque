@@ -74,6 +74,8 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* `Inf` in a whole-number column no longer turns into missing cells in a
+  collaborate clone.
 * `mask_set()` settles the roles tables for the mode in use before it links the
   tables. With roles proposed in another mode, the same site could get
   different codes in different tables, so a join paired the wrong sites, and a
