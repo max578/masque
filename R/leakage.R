@@ -210,6 +210,9 @@
   row_cell_small = 10L,
   joint_medium = list(excess = 5, z = 4),
   joint_high = list(excess = 20, z = 4),
+  # Few different rows are possible when at least this percent of rows drawn
+  # column by column, copying nobody, are real rows.
+  few_rows = 50,
   rare_medium = list(excess = 1, z = 3),
   rare_high = list(excess = 3, z = 4)
 )
@@ -459,11 +462,13 @@
     )
     # One row is the smallest step a share can take.
     st$sd <- pmax(st$sd, 100 / n)
-    # Where few different rows are possible, a clone repeats rows that many
-    # originals share, as a fresh sample would.
-    copies <- .excess_clears(
-      st$observed[3L] - st$baseline[3L], st$sd[3L], .AUDIT_THRESHOLDS$joint_high
-    )
+    # Where few different rows are possible, a fresh sample repeats real rows
+    # too.
+    few_rows <- .excess_clears(
+      st$observed[2L] - st$baseline[2L], st$sd[2L], .AUDIT_THRESHOLDS$joint_high
+    ) && with_rng_state(
+      .AUDIT_SEED, .fresh_row_share(codes$orig, content_cols)
+    ) >= .AUDIT_THRESHOLDS$few_rows
     labels <- c(same_row_joint = "same-row joint match",
                 whole_row = "whole-row match")
     for (k in seq_along(labels)) {
@@ -474,7 +479,7 @@
         sd = st$sd[k], label = labels[[k]], unit = "%",
         high = .AUDIT_THRESHOLDS$joint_high,
         medium = .AUDIT_THRESHOLDS$joint_medium, collab = collab,
-        shared = k == 2L && !copies
+        few_rows = k == 2L && few_rows
       )
     }
   }
@@ -534,9 +539,9 @@
 }
 
 # One graded table-level row. Local mode reports the verdict in the notes but
-# grades it low. `shared` holds a high verdict to medium.
+# grades it low. `few_rows` holds a high verdict to medium.
 .joint_row <- function(check, cols, observed, baseline, sd, label, unit,
-                       high, medium, collab, shared = FALSE) {
+                       high, medium, collab, few_rows = FALSE) {
   excess <- observed - baseline
   verdict <- if (.excess_clears(excess, sd, high)) {
     "high"
@@ -550,9 +555,9 @@
     paste0("%s ", fmt, " vs chance ", fmt, " (sd %.1f)"),
     label, observed, baseline, sd
   )
-  if (shared && verdict == "high") {
+  if (few_rows && verdict == "high") {
     verdict <- "medium"
-    notes <- paste0(notes, "; rows that several originals share")
+    notes <- paste0(notes, "; few different rows are possible")
   }
   if (!collab && verdict != "low") {
     notes <- sprintf(
@@ -615,7 +620,7 @@
 
 # Shares (percent of rows) of the clone and of clones whose content columns are
 # independent permutations of the original: rows that match their own original
-# row, rows found anywhere in it, and rows found there exactly once.
+# row, and rows found anywhere in it.
 .joint_match_stats <- function(orig, clone, content, groups, fixed) {
   n <- nrow(orig)
   same_row <- function(cand) {
@@ -636,16 +641,7 @@
     }
     mean(.rows_found(cand, orig))
   }
-  ids <- .row_group_id(as.list(orig))
-  once <- orig[tabulate(ids)[ids] == 1L]
-  row_found_once <- function(cand) {
-    if (!nrow(once)) return(0)
-    if (unique_key) return(whole_row(cand))
-    mean(.rows_found(cand, once))
-  }
-  shares <- function(cand) {
-    c(same_row(cand), whole_row(cand), row_found_once(cand))
-  }
+  shares <- function(cand) c(same_row(cand), whole_row(cand))
   observed <- shares(clone)
   draws <- vapply(seq_len(.AUDIT_PERMUTATIONS), function(b) {
     cand <- data.table::copy(orig)
@@ -656,12 +652,36 @@
       )
     }
     shares(cand)
-  }, numeric(3L))
+  }, numeric(2L))
   list(
     observed = 100 * observed,
     baseline = 100 * rowMeans(draws),
     sd = 100 * apply(draws, 1L, stats::sd)
   )
+}
+
+# Percent of rows that are real rows when each content column is permuted on its
+# own over the whole table, so that no row is copied. A value held by only one
+# different real row counts as a miss: it stands for one record, however often
+# that record is repeated.
+.fresh_row_share <- function(orig, content) {
+  n <- nrow(orig)
+  rows <- unique(orig)
+  lone <- lapply(content, function(col) {
+    tabulate(rows[[col]], max(orig[[col]]))[orig[[col]]] == 1L
+  })
+  names(lone) <- content
+  hits <- vapply(seq_len(.AUDIT_PERMUTATIONS), function(b) {
+    cand <- data.table::copy(orig)
+    miss <- logical(n)
+    for (col in content) {
+      idx <- .permute_rows(n)
+      data.table::set(cand, j = col, value = orig[[col]][idx])
+      miss <- miss | lone[[col]][idx]
+    }
+    mean(!miss & .rows_found(cand, orig))
+  }, numeric(1L))
+  100 * mean(hits)
 }
 
 # A random row order, within `groups` when given.

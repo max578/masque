@@ -74,9 +74,9 @@ clone made with 0.18.0 or earlier, make a new one.
   recorded in three units, or a yes/no column beside a precise measurement that
   it largely decides. Such a clone is now graded high and not written. On a
   table of a few dozen rows the grade can differ from seed to seed. Do not
-  search for a seed that passes. Where a clone only repeats rows that many
-  originals share, as with six yes/no columns, the whole-row check stops at
-  medium. The same-row check can still refuse a clone of three or more strongly
+  search for a seed that passes. Where few different rows are possible, as with
+  six yes/no columns, a fresh sample repeats real rows too, and the whole-row
+  check stops at medium. The same-row check can still refuse a clone of three or more strongly
   related yes/no columns.
 * An ordered factor is unordered in a default clone, as it already was after
   `apply_recipe()`, so a model has the same terms on both tables. Its codes are

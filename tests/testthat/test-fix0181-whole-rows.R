@@ -1,6 +1,6 @@
 # The whole-row check reads a jittered number at the recorded precision, so it
-# counts the real rows of a clone. It is HIGH when rows found once in the
-# original come back, and medium when the clone repeats rows that many share.
+# counts the real rows of a clone. It is HIGH when they exceed chance, however
+# often a real row occurs, and medium only where few different rows are possible.
 
 # Percent of clone rows that are real rows at the decimals `digits`.
 real_rows <- function(clone, original, digits) {
@@ -80,12 +80,12 @@ six_flags <- function() {
   })
 }
 
-test_that("rows that many people share are medium and can be written", {
+test_that("a table where few rows are possible is medium and can be written", {
   d <- six_flags()
   z <- whole_row(d)
   expect_gt(z$observed, 90)
   expect_identical(z$grade, "medium")
-  expect_match(z$notes, "rows that several originals share")
+  expect_match(z$notes, "few different rows are possible")
   expect_false("masque_high_leakage" %in% z$warnings)
   expect_match(whole_row(d, "local")$notes, "MEDIUM when shared")
 })
@@ -98,6 +98,53 @@ test_that("a yes/no column beside a precise measurement is HIGH", {
   z <- whole_row(d)
   expect_gt(real_rows(synthetic(z$m), d, c(a = 0, y = 3)), 50)
   expect_identical(z$grade, "high")
+})
+
+# Every row held `times` times, or one to four times when `times` is NULL.
+repeated <- function(d, times) {
+  k <- if (is.null(times)) rep_len(1:4, nrow(d)) else rep(times, nrow(d))
+  d <- d[rep(seq_len(nrow(d)), k), , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
+test_that("a clone of real rows is HIGH when each row occurs several times", {
+  whole <- withr::with_seed(10L, stats::runif(150L, 300, 700))
+  tables <- list(
+    decimal = units_table(),
+    whole = data.frame(kg = round(whole), lb = round(whole * 2.2046)),
+    flag = withr::with_seed(1L, {
+      a <- stats::rbinom(150L, 1L, 0.5)
+      data.frame(a = a, y = round(6 * a + stats::rnorm(150L), 2))
+    })
+  )
+  for (d in tables) {
+    for (times in list(2L, 4L, NULL)) {
+      z <- whole_row(repeated(d, times))
+      expect_identical(z$grade, "high")
+      expect_true("masque_high_leakage" %in% z$warnings)
+    }
+  }
+})
+
+test_that("so is a conditional one", {
+  d <- cbind(gen = factor(rep(sprintf("G%02d", 1:20), 10L)), units_table())
+  z <- whole_row(repeated(d, 2L), conditional = TRUE)
+  expect_identical(z$grade, "high")
+})
+
+test_that("repeating every row does not change the grade of six flags", {
+  expect_identical(whole_row(repeated(six_flags(), 2L))$grade, "medium")
+})
+
+test_that("a copy is HIGH where one label names each row", {
+  d <- data.frame(sex = rep(c("f", "m"), c(30L, 20L)), town = sprintf("T%02d", 1:50))
+  r <- set_role(propose_roles(d, mode = "collaborate", detect = FALSE),
+                names(d), role = "covariate", action = "scramble")
+  m <- caught(mask(d, r, mode = "collaborate", seed = 99L))$value
+  copy <- S7::set_props(m, synthetic = d[50:1, ])
+  j <- caught(attr(audit_mask(copy, original = d, print = FALSE), "joint"))$value
+  expect_identical(j$leakage_class[j$check == "whole_row"], "high")
 })
 
 test_that("a clone number is read as an original one within half a step", {

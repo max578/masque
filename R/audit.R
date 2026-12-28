@@ -87,11 +87,11 @@
 #'   \item Joint match excess of at least 20 points and four permutation
 #'     standard deviations -> `high` (5 points -> `medium`); rare-cross
 #'     excess of at least 3 cells and four standard deviations -> `high`
-#'     (1 cell and three -> `medium`). A `whole_row` excess is `high` only when
-#'     rows found once in the original also pass that limit, and `medium`
-#'     otherwise. Tables where few different rows are possible, such as six
-#'     related yes/no columns, repeat rows that many originals share, and the
-#'     notes say so. The chance share of `same_row_joint` ignores the relation
+#'     (1 cell and three -> `medium`). A `whole_row` excess stops at `medium`
+#'     where few different rows are possible, as with six related yes/no
+#'     columns, and the notes say so. The test: columns drawn one by one from
+#'     the original already give a real row at least half the time, not counting
+#'     a value that only one different real row holds. The chance share of `same_row_joint` ignores the relation
 #'     between columns, so three or more strongly related yes/no columns can
 #'     reach `high` with no row copied. In collaborate mode these verdicts
 #'     raise `masque_high_leakage` and block package-managed writers; in
