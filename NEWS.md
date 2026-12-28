@@ -48,11 +48,14 @@ clone made with 0.18.0 or earlier, make a new one.
   covariate, unless you name it in `links`. A collaborate set coded such a
   column in place whenever two tables had a value in common, so a clinical
   grade kept its real pattern over the rows. A genotype column called `gen`
-  joins the tables once you confirm it as the treatment. `audit_mask()` grades
-  a covariate named in `links` as medium, or high where one row holds a level,
-  as in a lookup table. `write_set()` refuses a high grade by default. A
-  `masque_table_not_linked` warning names a key whose join is lost this way and
-  gives the `links` value that restores it.
+  joins the tables once you confirm it as the treatment. A column named in
+  `links` is coded, so the clone shows which rows share a value: name keys only.
+  In these modes `audit_mask()` grades such a covariate as medium, or high where
+  one row holds a value, as in a lookup table. `write_set()` refuses a high
+  grade by default.
+* One `masque_table_not_linked` warning lists the shared labels, and the
+  whole-number lookup keys, whose join is lost in the clone, and says how to
+  keep it. A numeric key that repeats in every table is not listed.
 * With `alias_names`, the codes in a column start with the alias of its name,
   as in `col_002_L001`. They started with the real name.
 * A `links` name that cannot be linked, and an unknown key in a `coords`

@@ -27,7 +27,7 @@ test_that("masque() dispatches a named list to the set path", {
     m <- quiet_detection(
       masque(tabs, mode = "collaborate", seed = 1, ask = FALSE, quiet = TRUE)
     ),
-    "links = \"gen\"", class = "masque_table_not_linked"
+    "\"gen\" is not linked", class = "masque_table_not_linked"
   )
   expect_true(S7::S7_inherits(m, masque_set))
   expect_equal(length(synthetic(m)), 2L)

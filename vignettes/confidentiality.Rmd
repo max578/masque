@@ -778,16 +778,16 @@ such as `gen_K001`, from one map shared by every table. Tables are linked
 where their values overlap. A table is left out of the link when it
 shares no value with the others, holds the key in another type, or draws it as
 noise. `mask_set()` then warns, because its codes will not join. A numeric
-outcome or covariate that is simulated is not linked, so name a numeric key in
-`links` if the tables are to join on it.
+outcome or covariate that is simulated is not linked. Convert a numeric key to a
+factor and give it the role `design` if the tables are to join on it.
 
 A categorical covariate is not linked either in the default and collaborate
 modes, even when two tables hold the same labels. One code per label would show
 which rows share a value, such as a clinical grade. That is why the example
 confirms `gen` as the treatment first. If you name a covariate in `links`, its
-codes keep that pattern and `audit_mask()` grades it medium. The grade is high
-where one row holds a level, as in a lookup table with one row per key, and
-`write_set()` then refuses the set unless you pass `allow_high = TRUE`.
+codes keep that pattern, so name keys only. `audit_mask()` grades it medium. The
+grade is high where one row holds a value, as in a lookup table with one row per
+key, and `write_set()` then refuses the set unless you pass `allow_high = TRUE`.
 
 The recipe bundle is private exactly as a single recipe is, and
 `write_set()` never writes it. `save_recipe()` and `read_recipe()` keep it as one

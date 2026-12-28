@@ -139,18 +139,20 @@ two tables hold the same values, as rounded yields do. Name a numeric key in
 In null and collaborate mode a categorical covariate is not a link either,
 because one code per value would keep its pattern over the rows. To join on
 it, give it the role \code{treatment} or \code{design} if that is what it is, or name
-it in \code{links}. \code{\link[=audit_mask]{audit_mask()}} grades a covariate named there \code{medium}, or
-\code{high} in a table where a single row holds one of its levels, as in a lookup
-table with one row per key. \code{\link[=write_set]{write_set()}} refuses a set with a \code{high} column
-unless \code{allow_high = TRUE}.
+it in \code{links}. A column named there is coded, not simulated: the clone shows
+which of its rows share a value, and a yes/no outcome can be read from its two
+codes. Name keys only. In those modes \code{\link[=audit_mask]{audit_mask()}} grades a covariate or
+outcome named there \code{medium}, and a covariate \code{high} in a table where a single
+row holds one of its values, as in a lookup table with one row per key.
+\code{\link[=write_set]{write_set()}} refuses a set with a \code{high} column unless \code{allow_high = TRUE}.
 
-A \code{masque_table_not_linked} warning names the tables when a shared label, or
-a shared whole number that looks like a key, is simulated in all of them, so
-that a join on it is lost. Columns drawn as noise in every table, the
-default in null mode, are not named.
-
-A table whose values in the column overlap no other table's is left out of
-the link and masked on its own, with a \code{masque_table_not_linked} warning.
+One \code{masque_table_not_linked} warning lists the shared columns that some
+tables are not linked on, and why: the values match no linked table, the type
+differs, or the column is simulated or dropped there. When every table
+simulates the column, it is listed if it holds labels, or whole numbers that
+are unique in one table and pair with another table, as a lookup key does. A
+numeric key that repeats in every table is not listed, and neither is a column
+drawn as noise in every table, the default in null mode.
 }
 
 \examples{

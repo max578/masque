@@ -16,7 +16,8 @@
 #'   \item `kind`: storage kind.
 #'   \item `leakage_class`: `low`, `medium`, or `high`.
 #'   \item `n_unique_levels`: distinct non-NA values (categorical only).
-#'   \item `freq_min`: minimum per-level frequency (categorical only).
+#'   \item `freq_min`: minimum per-level frequency (categorical and linked
+#'     columns only).
 #'   \item `exact_match_pct`: percentage of synthetic cells equal to the
 #'     original cell (numeric only; cell-by-cell).
 #'   \item `na_pct`: percentage of NA cells in the original column.
@@ -66,8 +67,8 @@
 #'     recipe records.
 #'   \item Treatment unaliased in collaborate -> `high`. A numeric treatment
 #'     (a dose) is aliased like a categorical one.
-#'   \item Categorical covariate with a frequency-1 level in collaborate ->
-#'     `high`.
+#'   \item Categorical or linked covariate with a frequency-1 level in
+#'     collaborate -> `high`.
 #'   \item Covariate or outcome linked across the tables of a set, which
 #'     [mask_set()] does when `links` names it -> `medium`.
 #'   \item Outcome with exact-match-pct > 1\% in collaborate -> `medium`.

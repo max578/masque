@@ -112,7 +112,8 @@
 
     n_unique_levels <- NA_integer_
     freq_min <- NA_integer_
-    if (kind %in% c("factor", "character", "logical")) {
+    # A linked number is coded like a label.
+    if (kind %in% c("factor", "character", "logical") || col %in% linked) {
       x_clean <- x[!is.na(x)]
       n_unique_levels <- length(unique(x_clean))
       tbl <- table(x_clean)
@@ -721,10 +722,12 @@
     return("high")
   }
 
-  # 3. Categorical covariate with a frequency-1 level in collaborate: HIGH
-  if (role == "covariate" && kind %in% c("factor", "character", "logical") &&
+  # 3. Categorical or linked covariate with a frequency-1 level in collaborate:
+  #    HIGH. A linked column is coded in place whatever its action.
+  if (role == "covariate" &&
+    (kind %in% c("factor", "character", "logical") || isTRUE(linked)) &&
     collab && !is.na(freq_min) && freq_min == 1L &&
-    !identical(action, "noise")) {
+    (isTRUE(linked) || !identical(action, "noise"))) {
     return("high")
   }
 
@@ -839,7 +842,7 @@
     bits <- c(bits, "treatment passthrough in a clone meant to be shared (unexpected)")
   }
   if (!is.na(freq_min) && freq_min == 1L && role == "covariate" && collab &&
-    !identical(action, "noise")) {
+    (isTRUE(linked) || !identical(action, "noise"))) {
     bits <- c(bits, "rare level (freq = 1)")
   }
   if (!is.na(exact_match_pct) && exact_match_pct > 1 && collab &&

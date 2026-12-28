@@ -39,7 +39,8 @@ Each row of the returned data.table holds:
 \item \code{kind}: storage kind.
 \item \code{leakage_class}: \code{low}, \code{medium}, or \code{high}.
 \item \code{n_unique_levels}: distinct non-NA values (categorical only).
-\item \code{freq_min}: minimum per-level frequency (categorical only).
+\item \code{freq_min}: minimum per-level frequency (categorical and linked
+columns only).
 \item \code{exact_match_pct}: percentage of synthetic cells equal to the
 original cell (numeric only; cell-by-cell).
 \item \code{na_pct}: percentage of NA cells in the original column.
@@ -89,8 +90,8 @@ when \code{\link[=mask]{mask()}} was called with \code{allow_kept_outcome = TRUE
 recipe records.
 \item Treatment unaliased in collaborate -> \code{high}. A numeric treatment
 (a dose) is aliased like a categorical one.
-\item Categorical covariate with a frequency-1 level in collaborate ->
-\code{high}.
+\item Categorical or linked covariate with a frequency-1 level in
+collaborate -> \code{high}.
 \item Covariate or outcome linked across the tables of a set, which
 \code{\link[=mask_set]{mask_set()}} does when \code{links} names it -> \code{medium}.
 \item Outcome with exact-match-pct > 1\\% in collaborate -> \code{medium}.

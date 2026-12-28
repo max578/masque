@@ -27,18 +27,20 @@
 #' In null and collaborate mode a categorical covariate is not a link either,
 #' because one code per value would keep its pattern over the rows. To join on
 #' it, give it the role `treatment` or `design` if that is what it is, or name
-#' it in `links`. [audit_mask()] grades a covariate named there `medium`, or
-#' `high` in a table where a single row holds one of its levels, as in a lookup
-#' table with one row per key. [write_set()] refuses a set with a `high` column
-#' unless `allow_high = TRUE`.
+#' it in `links`. A column named there is coded, not simulated: the clone shows
+#' which of its rows share a value, and a yes/no outcome can be read from its two
+#' codes. Name keys only. In those modes [audit_mask()] grades a covariate or
+#' outcome named there `medium`, and a covariate `high` in a table where a single
+#' row holds one of its values, as in a lookup table with one row per key.
+#' [write_set()] refuses a set with a `high` column unless `allow_high = TRUE`.
 #'
-#' A `masque_table_not_linked` warning names the tables when a shared label, or
-#' a shared whole number that looks like a key, is simulated in all of them, so
-#' that a join on it is lost. Columns drawn as noise in every table, the
-#' default in null mode, are not named.
-#'
-#' A table whose values in the column overlap no other table's is left out of
-#' the link and masked on its own, with a `masque_table_not_linked` warning.
+#' One `masque_table_not_linked` warning lists the shared columns that some
+#' tables are not linked on, and why: the values match no linked table, the type
+#' differs, or the column is simulated or dropped there. When every table
+#' simulates the column, it is listed if it holds labels, or whole numbers that
+#' are unique in one table and pair with another table, as a lookup key does. A
+#' numeric key that repeats in every table is not listed, and neither is a column
+#' drawn as noise in every table, the default in null mode.
 #'
 #' @param input A folder path, an `.xlsx` / `.xls` path, or a named list
 #'   of data frames - anything [read_set()] accepts. A list element may also
@@ -243,8 +245,9 @@ mask_set <- function(input,
 
   # Link detection -> shared alias maps. `.build_shared_maps()` fills each
   # group's `$map` and indexes the maps by table for the mask() calls.
-  link_groups <- .resolve_links(tables, roles, links, mode)
-  .warn_tables_not_linked(link_groups)
+  resolved <- .resolve_links(tables, roles, links, mode)
+  link_groups <- resolved$groups
+  .warn_tables_not_linked(resolved$lost)
   seed <- .resolve_seed(seed)
   built <- with_rng_state(
     .link_seed(seed), .build_shared_maps(tables, roles, link_groups, mode)
@@ -444,10 +447,11 @@ mask_set <- function(input,
 }
 
 # Cross-table links: a column of compatible kind, over the tables whose values
-# overlap another's. `links` names the columns; FALSE turns links off.
+# overlap another's. `links` names the columns; FALSE turns links off. `lost`
+# holds each shared column that some tables are not linked on, and why.
 .resolve_links <- function(tables, roles, links, mode) {
   if (isFALSE(links)) {
-    return(list())
+    return(list(groups = list(), lost = list()))
   }
 
   name_tables <- list()
@@ -470,9 +474,9 @@ mask_set <- function(input,
   }
 
   named <- is.character(links)
-  groups <- list()
+  groups <- lost <- list()
   for (col in multi) {
-    shared <- tabs <- name_tables[[col]]
+    tabs <- name_tables[[col]]
     if (!named) {
       tabs <- tabs[!.stays_dropped(roles, tabs, col)]
       if (length(tabs) < 2L) next
@@ -480,7 +484,8 @@ mask_set <- function(input,
     family <- .link_families(tables, tabs, col)
     # No simulated column is linked unless asked: a shared alias map would keep
     # the real pattern of its values, and turn a measurement into labels.
-    is_noise <- !named & .has_action(roles, tabs, col, "noise") &
+    as_noise <- .has_action(roles, tabs, col, "noise")
+    is_noise <- !named & as_noise &
       (identical(mode, "null") | family %in% "numbers")
     is_measured <- !named & .has_action(roles, tabs, col, "scramble") &
       family %in% "numbers"
@@ -498,39 +503,33 @@ mask_set <- function(input,
         "its type differs between tables, or is neither labels nor numbers"
       })
     }
-    # Such a table is named when a coded or kept table shares its values, or
-    # when the column looks like a key that every table redraws.
-    drawn_out <- .overlaps_another(vals, family, !is_drawn, is_drawn) |
-      .overlaps_another(vals, family, is_redrawn & !is_noise) |
-      .same_whole_numbers(tables, tabs, col, is_measured)
-    type_out <- !family %in% family[linked]
-    left <- any(linked) & !linked & !drawn_out
-    out <- list(
-      values = tabs[left & !type_out], type = tabs[left & type_out],
-      noise = tabs[drawn_out & is_noise],
-      measured = tabs[drawn_out & is_measured],
-      redrawn = tabs[drawn_out & is_redrawn & !is_noise]
-    )
-    # What the warning adds: tables whose clone loses the column, and tables
-    # that only a name in `links` would link.
-    gone <- tabs[!linked & .has_action(roles, tabs, col, "drop")]
-    aside <- c(setdiff(shared, tabs), tabs[drawn_out])
     # One link per type, so that a kept number is not coded with the labels.
     for (f in unique(family[linked])) {
       groups <- c(groups, list(list(
-        name = col, tables = tabs[linked & family %in% f], unlinked = out,
-        gone = gone, aside = aside
+        name = col, tables = tabs[linked & family %in% f]
       )))
-      out <- list()
     }
-    if (length(out$noise) || length(out$measured) || length(out$redrawn)) {
-      groups <- c(groups, list(list(
-        name = col, tables = character(), unlinked = out,
-        gone = gone, aside = aside
+
+    # A simulated column is named when a coded or kept table shares its values,
+    # or when it looks like a key that every table redraws.
+    drawn_out <- .overlaps_another(vals, family, !is_drawn, is_drawn) |
+      .overlaps_another(vals, family, is_redrawn & !as_noise) |
+      .in_whole_number_lookup(tables, tabs, col, is_measured)
+    left <- any(linked) & !linked & !drawn_out
+    why <- rep(NA_character_, length(tabs))
+    why[left] <- ifelse(family[left] %in% family[linked], "values", "type")
+    why[drawn_out & is_measured] <- "measured"
+    why[drawn_out & is_redrawn] <- "redrawn"
+    why[drawn_out & as_noise] <- "noise"
+    if (any(!is.na(why))) {
+      why[!linked & .has_action(roles, tabs, col, "drop")] <- "dropped"
+      out <- !is.na(why)
+      lost <- c(lost, list(list(
+        name = col, tables = tabs[out], why = why[out]
       )))
     }
   }
-  groups
+  list(groups = groups, lost = lost)
 }
 
 # TRUE for each table where `col` is dropped by the owner or for its personal
@@ -567,19 +566,22 @@ mask_set <- function(input,
   }, logical(1L))
 }
 
-# TRUE for each of the tables in `among` where `col` holds whole numbers that
-# are all found in another such table, or the reverse: a key, not a measurement.
-.same_whole_numbers <- function(tables, tabs, col, among) {
+# TRUE for each of the tables in `among` that pairs with another as a lookup
+# table and its user do: whole numbers, one row per value in one of the two, and
+# all values of one found in the other. Flags, counts and scores repeat.
+.in_whole_number_lookup <- function(tables, tabs, col, among) {
   vals <- lapply(tabs[among], function(nm) {
-    x <- unique(stats::na.omit(as.numeric(tables[[nm]][[col]])))
+    x <- as.numeric(stats::na.omit(tables[[nm]][[col]]))
     if (all(x == round(x))) x
   })
+  pairs <- function(x, y) {
+    length(x) > 1L && length(y) > 1L &&
+      (!anyDuplicated(x) || !anyDuplicated(y)) &&
+      (all(x %in% y) || all(y %in% x))
+  }
   out <- logical(length(tabs))
   out[among] <- vapply(seq_along(vals), function(i) {
-    any(vapply(vals[-i], function(other) {
-      min(length(vals[[i]]), length(other)) > 0L &&
-        (all(vals[[i]] %in% other) || all(other %in% vals[[i]]))
-    }, logical(1L)))
+    any(vapply(vals[-i], pairs, logical(1L), y = vals[[i]]))
   }, logical(1L))
   out
 }
@@ -592,82 +594,47 @@ mask_set <- function(input,
   ), class = c("masque_bad_links_refusal", "orchestra_refusal"))
 }
 
-# How to name `g` in `links` without losing an automatic link, and which other
-# tables that would code the column in.
-.links_advice <- function(g, link_groups) {
-  is_auto <- vapply(link_groups, function(x) length(x$tables) > 0L, logical(1L))
-  auto <- link_groups[is_auto]
-  cols <- unique(c(vapply(auto, `[[`, character(1L), "name"), g$name))
-  call <- paste0(
-    "links = ", if (length(cols) > 1L) "c(",
-    paste(encodeString(cols, quote = "\""), collapse = ", "),
-    if (length(cols) > 1L) ")"
-  )
-  # The tables this warning names are the ones the advice is meant for.
-  meant <- unlist(g$unlinked, use.names = FALSE)
-  also <- unlist(lapply(c(auto, list(g)), function(x) {
-    extra <- setdiff(x$aside, if (identical(x$name, g$name)) meant)
-    if (length(extra)) {
-      paste0(
-        encodeString(x$name, quote = "\""), " in ",
-        paste(encodeString(extra, quote = "\""), collapse = ", ")
-      )
-    }
-  }))
-  list(call = call, several = length(cols) > 1L, also = unique(also))
-}
-
-# Warn, whatever `quiet` says, about each table a link leaves out, and why.
-.warn_tables_not_linked <- function(link_groups) {
-  for (g in link_groups) {
-    for (why in names(g$unlinked)) {
-      left <- g$unlinked[[why]]
-      if (!length(left)) next
-      drawn <- why %in% c("noise", "measured", "redrawn")
-      advice <- .links_advice(g, link_groups)
-      cli::cli_warn(c(
-        paste0(
-          "Column {.val {g$name}} is not linked in {.val {left}}: ",
-          switch(why,
-            values = "its values there match no other table.",
-            type = "its type there differs from the linked tables.",
-            noise = "it is drawn as noise there.",
-            measured = "it is simulated as a measurement there.",
-            redrawn = "it is a covariate there, so its rows are redrawn."
-          )
-        ),
-        i = switch(why,
-          values = paste0(
-            "It is masked on its own there, so a join on it finds no row in ",
-            "the other tables, as in the source."
-          ),
-          type = paste0(
-            "It is masked on its own there. Give it one type in every table ",
-            "if the tables are to join on it."
-          ),
-          "A join on it does not pair the rows that match in the source."
-        ),
-        i = if (length(g$gone)) paste0(
-          "It is dropped by default in {.val {g$gone}}, so the clone there ",
-          "has no such column."
-        ),
-        i = if (identical(why, "redrawn")) paste0(
-          "If it is a treatment or a design column, say so in {.val {left}}, ",
-          "with {.code set_role(..., role = \"treatment\")} or ",
-          "{.code set_role(..., role = \"design\", action = \"alias\")}."
-        ),
-        i = if (drawn) paste0(
-          "To give it the same codes in every table, pass {.code {advice$call}}.",
-          if (advice$several) {
-            " {.arg links} replaces the automatic links, so it names them too."
-          }
-        ),
-        "!" = if (drawn && length(advice$also)) {
-          "That also codes {advice$also}, where it is not linked now."
-        }
-      ), class = "masque_table_not_linked")
-    }
+# One warning, whatever `quiet` says, for the shared columns of `lost`: the
+# tables each is not linked in, and why.
+.warn_tables_not_linked <- function(lost) {
+  if (!length(lost)) {
+    return(invisible())
   }
+  reasons <- c(
+    values = "its values match none of the linked tables",
+    type = "its type differs from the linked tables",
+    noise = "drawn as noise",
+    measured = "simulated as a number",
+    redrawn = "a covariate, so its rows are redrawn",
+    dropped = "dropped from the clone"
+  )
+  quoted <- function(x) paste(encodeString(x, quote = "\""), collapse = ", ")
+  lines <- vapply(lost, function(g) {
+    by <- split(g$tables, factor(g$why, names(reasons)), drop = TRUE)
+    parts <- paste0("in ", vapply(by, quoted, ""), ": ", reasons[names(by)])
+    paste0(quoted(g$name), " is not linked ", paste(parts, collapse = "; "), ".")
+  }, "")
+  why <- unlist(lapply(lost, `[[`, "why"))
+  # Each line is passed by reference: names may hold braces.
+  bullets <- sprintf("{lines[[%d]]}", seq_along(lines))
+  names(bullets) <- rep("x", length(bullets))
+  cli::cli_warn(c(
+    "The clone tables do not join on every column that the tables share.",
+    bullets,
+    i = if ("type" %in% why) {
+      "Give a column one type in every table if the tables are to join on it."
+    },
+    i = if (any(c("noise", "measured", "redrawn") %in% why)) paste0(
+      "If a column is a key, say so in every table that has it, with ",
+      "{.code set_role(..., role = \"design\", action = \"alias\")}. ",
+      "Convert a numeric key to a factor first."
+    ),
+    "!" = if (any(c("noise", "measured", "redrawn") %in% why)) paste0(
+      "Do this for keys only. The clone then shows which rows share a value ",
+      "of the column."
+    ),
+    i = "See the section on links in {.code ?mask_set}."
+  ), class = "masque_table_not_linked")
 }
 
 # TRUE for each of the tables where `col` has the action.

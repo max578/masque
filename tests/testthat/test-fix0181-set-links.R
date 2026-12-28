@@ -248,9 +248,10 @@ test_that("a noise column in a third table leaves the first two linked", {
   )
   expect_setequal(recipe(m)@links[[1L]]$tables, c("plots", "sites"))
   expect_identical(same_alias(m), 12L)
-  # Naming the column links the noise table too.
-  expect_no_warning(
-    n <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE, links = "site")
+  # Naming the column links the noise table too, one row per site there.
+  expect_warning(
+    n <- mask_set(tabs, roles = r, seed = 1L, quiet = TRUE, links = "site"),
+    "site", class = "masque_high_leakage"
   )
   expect_setequal(recipe(n)@links[[1L]]$tables, names(tabs))
 })
@@ -391,14 +392,16 @@ test_that("a numeric key is linked when it is coded, or named in `links`", {
   drawn <- lapply(r, set_role, "paddock", role = "covariate")
   expect_warning(
     m <- mask_set(tabs, roles = drawn, seed = 1L, quiet = TRUE),
-    "links = \"paddock\"", class = "masque_table_not_linked"
+    "\"paddock\" is not linked", class = "masque_table_not_linked"
   )
   expect_length(recipe(m)@links, 0L)
   coded <- lapply(r, set_role, "paddock", role = "treatment", action = "alias")
   runs <- list(
     coded = mask_set(tabs, roles = coded, seed = 1L, quiet = TRUE),
-    named = mask_set(tabs, roles = drawn, links = "paddock", seed = 1L,
-                     quiet = TRUE)
+    named = suppressWarnings(
+      mask_set(tabs, roles = drawn, links = "paddock", seed = 1L, quiet = TRUE),
+      classes = "masque_high_leakage"
+    )
   )
   for (what in names(runs)) {
     s <- synthetic(runs[[what]])
@@ -524,9 +527,8 @@ test_that("a shared categorical covariate is redrawn, not coded in place", {
           invokeRestart("muffleWarning")
         }
       )
-      # Null mode draws every column as noise by default and does not say so.
-      quiet <- mode == "null" && action == "noise"
-      expect_identical(n, if (quiet) 0L else 2L, label = where)
+      # Noise in every table is what was asked for, so nothing is said.
+      expect_identical(n, if (action == "noise") 0L else 1L, label = where)
       expect_length(recipe(m)@links, 0L)
       for (nm in names(tabs)) {
         expect_false(same_groups(synthetic(m)[[nm]]$soil, tabs[[nm]]$soil), label = where)
@@ -598,7 +600,10 @@ test_that("a named numeric key may sit in a table of few rows", {
     r <- lapply(tabs, propose_roles, mode = mode, detect = FALSE)
     r <- lapply(r, set_role, "paddock", role = "covariate")
     r$paddocks <- set_role(r$paddocks, "soil", action = "drop")
-    m <- mask_set(tabs, roles = r, links = "paddock", seed = 1L, quiet = TRUE)
+    expect_warning(
+      m <- mask_set(tabs, roles = r, links = "paddock", seed = 1L, quiet = TRUE),
+      "paddock", class = "masque_high_leakage"
+    )
     s <- synthetic(m)
     expect_identical(as.character(s$plots$paddock),
                      rep(as.character(s$paddocks$paddock), 8L), label = mode)
