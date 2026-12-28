@@ -169,7 +169,7 @@ local(S7::method(print, .plan_class) <- function(x, ...) {
   cli::cli_h1("masque_plan ({x@vocabulary} vocabulary)")
   tally <- table(factor(
     x@roles$role,
-    levels = c("design", "treatment", "outcome", "covariate", "date", "id", "ignore")
+    levels = .roles_vocab()
   ))
   tally <- tally[tally > 0L]
   cli::cli_bullets(.cli_literal(c(
@@ -976,6 +976,7 @@ handover <- function(m, dir, name = NULL, overwrite = FALSE, allow_high = FALSE,
   plan <- clone_plan(m)
   r <- plan@roles
   kept <- r$col[r$role == "outcome" & r$action == "keep"]
+  moved <- r$action == "scramble" & r$role != "treatment"
   c(
     "Masked clone for pipeline development",
     "",
@@ -986,7 +987,18 @@ handover <- function(m, dir, name = NULL, overwrite = FALSE, allow_high = FALSE,
     "plan.yaml holds the column roles and any declared controls, in the clone's names.",
     "card.yaml describes the table for downstream tools.",
     "",
-    "Re-simulated columns are draws from a summary of the original; a column with only one observed value is that value.",
+    if (any(r$action == "noise")) {
+      paste0(
+        "Columns with the action noise are random draws that use at most a summary ",
+        "of the original; a column with only one observed value is that value."
+      )
+    },
+    if (any(moved)) {
+      paste0(
+        "Columns with the action scramble hold real values of the original, or numbers ",
+        "close to them, on other rows."
+      )
+    },
     "Do not read an effect or an estimate from this table. Use the clone to write and run a pipeline, not to tune one.",
     if (length(kept)) {
       sprintf("These outcome columns hold real values: %s.", paste(kept, collapse = ", "))

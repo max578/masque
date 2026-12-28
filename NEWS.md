@@ -155,6 +155,12 @@ clone made with 0.18.0 or earlier, make a new one.
   a high grade. A column of fewer than five values is no longer advised to be
   kept, which shows the values. `mask_set()` no longer advises `coords`, and
   `mask()` no longer advises `max_tries`, which they do not take.
+* The note that `handover()` writes says that the scrambled columns of a
+  collaborate clone hold real values, or numbers close to them, on other rows.
+  It called them draws from a summary.
+* `data_card()` marks the counts of coordinates that `coords` moved as
+  estimates. They were marked as exact.
+* Printing a plan counts text and other columns too.
 * The key of a recipe, passed as `seed`, gives the same codes in every session.
   A session that sorts text in another order gave other codes to labels of
   mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to

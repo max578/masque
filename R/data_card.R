@@ -9,7 +9,7 @@
 #'
 #' The card is computed from the clone alone: [synthetic()], the role table
 #' from [roles()], the mode, the package version and the column names of any
-#' `events` spec given to [mask()]. No other part of the private recipe is
+#' `events` or `coords` given to [mask()]. No other part of the private recipe is
 #' read, so the card can travel with the clone. On a clone whose column
 #' names were aliased, the card uses the aliases throughout.
 #'
@@ -30,11 +30,12 @@
 #' * `structure`: exact in the clone, so equal to the same statistic on the
 #'   original table. Row and column counts, missing counts and shares, the
 #'   level counts and zero shares of kept and aliased columns and of event
-#'   status columns, the treatment, block and event columns, the
+#'   status columns (all but coordinates displaced by `coords`), the treatment, block and event columns, the
 #'   environment count and the event count.
 #' * `clone_estimate`: re-simulated, so approximate. The level counts and
-#'   zero shares of scrambled columns, including event times, and the
-#'   censored share.
+#'   zero shares of scrambled columns, including event times, the
+#'   censored share, and every count of a coordinate displaced by `coords`,
+#'   since sites can part and a site that finds no land goes missing.
 #' * `analyst`: named in this call: the environment, spatial and unit
 #'   columns.
 #'
@@ -101,6 +102,7 @@ data_card <- function(
     r,
     mode = m@mode,
     events = .card_event_specs(m@recipe),
+    moved = .card_moved_cols(m@recipe),
     name = if (is.null(name)) "clone" else name,
     env = env,
     spatial = spatial,
@@ -166,13 +168,15 @@ data_card <- function(
 # Building the card ------------------------------------------------------------
 
 # The card from a clone and its public role table. `events` is a list of
-# `list(time =, status =)` in the clone's column names.
+# `list(time =, status =)` and `moved` the displaced coordinates, in the clone's
+# column names.
 #' @noRd
 .card_build <- function(
   clone,
   roles,
   mode,
   events = list(),
+  moved = character(),
   name = "clone",
   env = NULL,
   spatial = NULL,
@@ -196,6 +200,7 @@ data_card <- function(
   exact <- action_of %in% c("keep", "alias")
   names(exact) <- cols
   exact[ev$status_cols] <- TRUE
+  exact[intersect(moved, cols)] <- FALSE
 
   # Design ---------------------------------------------------------------------
   design <- list()
@@ -245,15 +250,16 @@ data_card <- function(
       match(nm, roles$col)
     ]) "structure" else "clone_estimate")
     est <- if (exact[[nm]]) "structure" else "clone_estimate"
+    est_miss <- if (nm %in% moved) "clone_estimate" else "structure"
     miss <- is.na(x)
     if (kind != "other") {
       entry$n_levels <- data.table::uniqueN(x[!miss])
       p$n_levels <- est
     }
     entry$n_missing <- sum(miss)
-    p$n_missing <- "structure"
+    p$n_missing <- est_miss
     entry$na_share <- if (n) round(mean(miss), 6L) else 0
-    p$na_share <- "structure"
+    p$na_share <- est_miss
     if (kind %in% c("numeric", "integer") && any(!miss)) {
       entry$zero_share <- round(mean(x[!miss] == 0), 6L)
       p$zero_share <- est
@@ -335,15 +341,23 @@ data_card <- function(
 # The `events` specs recorded at mask() time, under the clone's names.
 #' @noRd
 .card_event_specs <- function(rec) {
-  map <- rec@column_name_map
-  rename <- function(x) {
-    hits <- x %in% names(map)
-    x[hits] <- unname(unlist(map[x[hits]]))
-    x
-  }
   lapply(rec@events, function(e) {
-    list(time = rename(e$time), status = rename(e$status))
+    list(time = .card_names(rec, e$time), status = .card_names(rec, e$status))
   })
+}
+
+# The coordinates `coords` displaced, under the clone's names.
+#' @noRd
+.card_moved_cols <- function(rec) {
+  .card_names(rec, as.character(unlist(lapply(rec@coords, `[`, c("lat", "lon")))))
+}
+
+#' @noRd
+.card_names <- function(rec, x) {
+  map <- rec@column_name_map
+  hits <- x %in% names(map)
+  x[hits] <- unname(unlist(map[x[hits]]))
+  x
 }
 
 #' @noRd
