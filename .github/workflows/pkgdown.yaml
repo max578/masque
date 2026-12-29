@@ -53,5 +53,8 @@ jobs:
         uses: JamesIves/github-pages-deploy-action@v4.5.0
         with:
           clean: true
+          # the introduction video lives on gh-pages only, so that the package source stays small
+          clean-exclude: |
+            video
           branch: gh-pages
           folder: docs

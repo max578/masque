@@ -31,6 +31,9 @@ to build the analysis without seeing the real values, and for the analysts
 who build it. The input can be a single table, a folder of files or a
 multi-sheet workbook.
 
+A [17-minute video](https://max578.github.io/masque/articles/intro_video.html)
+introduces the package, with the R code and the formulas.
+
 The [changelog](https://max578.github.io/masque/news/index.html) lists
 what changed in each release.
 

@@ -84,6 +84,7 @@ articles:
 - title: Articles
   navbar: ~
   contents:
+  - articles/intro_video
   - getting_started
   - recipe_anatomy
   - confidentiality
@@ -92,5 +93,9 @@ articles:
 
 navbar:
   structure:
-    left:  [intro, reference, articles, news]
+    left:  [intro, video, reference, articles, news]
     right: [github]
+  components:
+    video:
+      text: Video
+      href: articles/intro_video.html
