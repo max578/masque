@@ -1,0 +1,1295 @@
+WEBVTT
+
+1
+00:00:00.600 --> 00:00:01.965
+How do you share a table of data
+
+2
+00:00:01.985 --> 00:00:04.580
+with a colleague when you
+are not allowed to show it?
+
+3
+00:00:04.980 --> 00:00:07.756
+In this video,
+we show how to do it using masque,
+
+4
+00:00:07.776 --> 00:00:10.130
+an R package built for this purpose.
+
+5
+00:00:10.200 --> 00:00:14.500
+It makes an artificial copy of the table,
+which your colleague can use instead.
+
+6
+00:00:14.900 --> 00:00:16.455
+This table contains data
+
+7
+00:00:16.475 --> 00:00:22.090
+from a clinical trial of 128 patients with
+an uncommon inherited immune disorder.
+
+8
+00:00:22.310 --> 00:00:25.700
+The data are public,
+but we will treat them as confidential.
+
+9
+00:00:25.730 --> 00:00:27.420
+There are no patient names in it.
+
+10
+00:00:27.820 --> 00:00:30.631
+About half of the patients
+received the drug interferon,
+
+11
+00:00:30.651 --> 00:00:32.670
+and the others received a placebo.
+
+12
+00:00:32.905 --> 00:00:35.495
+The trial recorded who
+had a serious infection.
+
+13
+00:00:35.895 --> 00:00:39.125
+Suppose you know a patient's
+hospital, sex and age.
+
+14
+00:00:39.330 --> 00:00:43.960
+For some patients, nobody else in the
+table has the same hospital, sex and age.
+
+15
+00:00:44.080 --> 00:00:45.790
+How many patients are like that?
+
+16
+00:00:45.900 --> 00:00:47.170
+Pause and predict.
+
+17
+00:00:48.870 --> 00:00:51.730
+102 of the 128.
+
+18
+00:00:52.130 --> 00:00:54.480
+That makes these patients easy to find.
+
+19
+00:00:54.775 --> 00:00:56.183
+Anyone who knows the hospital,
+
+20
+00:00:56.203 --> 00:01:00.215
+sex and age of such a patient can find
+the row and read everything else in it.
+
+21
+00:01:00.375 --> 00:01:02.005
+Removing the names is not enough.
+
+22
+00:01:03.305 --> 00:01:06.454
+Instead, masque makes an
+artificial copy of the table,
+
+23
+00:01:06.474 --> 00:01:09.885
+called a clone, which you
+can give to your colleague.
+
+24
+00:01:11.150 --> 00:01:13.770
+masque is built for designed experiments.
+
+25
+00:01:13.790 --> 00:01:19.090
+A trial has a structure: hospitals,
+blocks, treatments and repeated visits.
+
+26
+00:01:19.180 --> 00:01:22.060
+You tell masque which
+columns hold that structure.
+
+27
+00:01:22.130 --> 00:01:26.690
+Every row then stays in its place,
+with codes instead of the real labels.
+
+28
+00:01:27.090 --> 00:01:30.829
+If your colleague needs realistic
+relationships between the measurements,
+
+29
+00:01:30.849 --> 00:01:32.230
+masque can keep them.
+
+30
+00:01:32.630 --> 00:01:34.570
+When the outcome is a measurement,
+
+31
+00:01:34.590 --> 00:01:38.201
+such as yield, masque can also
+plant an effect of a known size,
+
+32
+00:01:38.221 --> 00:01:41.460
+so your colleague can check
+that the code finds it.
+
+33
+00:01:41.860 --> 00:01:43.329
+When the code is ready,
+
+34
+00:01:43.349 --> 00:01:48.830
+masque puts the same codes on your real
+data, and the code runs without changes.
+
+35
+00:01:50.833 --> 00:01:53.083
+Every column in the table has a role.
+
+36
+00:01:53.308 --> 00:01:56.968
+The hospital is part of the design,
+which is how the trial was organised.
+
+37
+00:01:57.188 --> 00:02:01.438
+Interferon or placebo is the treatment,
+and infection is the outcome.
+
+38
+00:02:01.498 --> 00:02:04.718
+Measurements such as age and
+height are called covariates.
+
+39
+00:02:05.118 --> 00:02:08.588
+masque suggests a role for every
+column, but it can be wrong.
+
+40
+00:02:08.773 --> 00:02:12.773
+Here, it treats the hospital, the
+treatment and the infection as covariates.
+
+41
+00:02:12.843 --> 00:02:16.533
+With these roles, the clone would
+give each patient a random treatment.
+
+42
+00:02:16.648 --> 00:02:19.483
+You know the trial,
+so you correct the roles.
+
+43
+00:02:19.503 --> 00:02:20.683
+Then you make the clone.
+
+44
+00:02:21.933 --> 00:02:24.608
+In R, the function
+propose_roles returns a table
+
+45
+00:02:24.628 --> 00:02:28.913
+with one row for each column of your data,
+which we will call the plan.
+
+46
+00:02:29.198 --> 00:02:31.498
+The argument df is your data.
+
+47
+00:02:31.858 --> 00:02:35.938
+mode is the type of clone you want,
+and we will see the choices later.
+
+48
+00:02:36.368 --> 00:02:39.690
+It also decides what masque
+suggests doing with each column,
+
+49
+00:02:39.710 --> 00:02:41.458
+which is called an action.
+
+50
+00:02:41.553 --> 00:02:42.722
+When detect is TRUE,
+
+51
+00:02:42.742 --> 00:02:47.263
+masque also looks for an experimental
+layout, such as blocks and plots.
+
+52
+00:02:47.663 --> 00:02:50.333
+Use set_role to change the plan.
+
+53
+00:02:50.508 --> 00:02:51.619
+You give it the plan,
+
+54
+00:02:51.639 --> 00:02:55.383
+the names of the columns,
+and a new role, a new action, or both.
+
+55
+00:02:55.783 --> 00:02:57.383
+There are five actions.
+
+56
+00:02:57.583 --> 00:03:01.083
+Keep leaves a column unchanged,
+and drop removes it.
+
+57
+00:03:01.268 --> 00:03:03.393
+Alias replaces the labels with codes,
+
+58
+00:03:03.413 --> 00:03:06.438
+and for covariates it
+also shuffles the values.
+
+59
+00:03:06.683 --> 00:03:10.873
+Noise replaces each column with
+random values, one column at a time.
+
+60
+00:03:10.903 --> 00:03:13.306
+Scramble generates the
+numeric columns together,
+
+61
+00:03:13.326 --> 00:03:15.678
+which preserves the
+relationships between them,
+
+62
+00:03:15.698 --> 00:03:18.723
+and it shuffles dates and
+categories between the rows.
+
+63
+00:03:19.123 --> 00:03:21.863
+Not every action is
+allowed for every role.
+
+64
+00:03:22.083 --> 00:03:26.103
+For example, you cannot fill a
+design column with random values.
+
+65
+00:03:28.817 --> 00:03:32.647
+By default, what happens to
+a column depends on its role.
+
+66
+00:03:32.697 --> 00:03:34.660
+The design does not change,
+
+67
+00:03:34.680 --> 00:03:40.637
+so each hospital has as many patients
+as before, but its name becomes a code.
+
+68
+00:03:40.687 --> 00:03:44.507
+Each patient keeps their own treatment,
+also written as a code.
+
+69
+00:03:44.557 --> 00:03:48.117
+For a column such as sex,
+each category gets a code,
+
+70
+00:03:48.137 --> 00:03:53.327
+and each row then gets one of these
+codes at random, with equal chance.
+
+71
+00:03:53.377 --> 00:03:56.757
+Dates are replaced with random
+dates from the same period.
+
+72
+00:03:56.807 --> 00:04:00.957
+Measurements are replaced with random
+values that have a similar distribution.
+
+73
+00:04:01.007 --> 00:04:03.907
+The outcome is replaced
+with random values too.
+
+74
+00:04:03.957 --> 00:04:06.287
+Missing values stay missing.
+
+75
+00:04:07.987 --> 00:04:10.767
+Let's go back to the patients
+who were easy to find.
+
+76
+00:04:11.257 --> 00:04:15.282
+In the clone, the sex,
+age and infection in each row are random.
+
+77
+00:04:15.302 --> 00:04:19.902
+Knowing a patient's hospital, sex and
+age no longer leads you to their row.
+
+78
+00:04:20.307 --> 00:04:24.327
+The treatment in each row is still the
+real one, but it is written as a code.
+
+79
+00:04:27.233 --> 00:04:29.483
+Locations are harder to protect.
+
+80
+00:04:29.538 --> 00:04:34.628
+A location can identify a farm,
+a clinic or a home, even without a name.
+
+81
+00:04:35.028 --> 00:04:36.462
+Here is another table,
+
+82
+00:04:36.482 --> 00:04:40.748
+with one row for each of 46 air
+quality stations in Germany.
+
+83
+00:04:41.418 --> 00:04:44.996
+Each row contains the station's
+average particulate matter for 2005,
+
+84
+00:04:45.016 --> 00:04:47.168
+and its own latitude and longitude.
+
+85
+00:04:47.528 --> 00:04:50.158
+These stations are public,
+so we can show where they are.
+
+86
+00:04:50.558 --> 00:04:54.358
+By default, masque removes columns
+named latitude and longitude.
+
+87
+00:04:54.498 --> 00:04:55.890
+If your colleague needs a map,
+
+88
+00:04:55.910 --> 00:04:58.798
+you can keep the locations
+and ask masque to move them.
+
+89
+00:04:59.198 --> 00:05:01.028
+Let's look at one station.
+
+90
+00:05:01.173 --> 00:05:07.073
+masque gives it one new location, 5 to 20
+kilometres away, in a random direction.
+
+91
+00:05:07.233 --> 00:05:11.868
+In the clone, this station is 13
+kilometres from its real location.
+
+92
+00:05:12.268 --> 00:05:16.868
+Every other station moves too, each by
+its own random distance and direction.
+
+93
+00:05:17.268 --> 00:05:20.227
+A table can also have several
+rows for each station,
+
+94
+00:05:20.247 --> 00:05:22.208
+such as one row for each day.
+
+95
+00:05:22.258 --> 00:05:25.925
+When all the rows of a station have
+the same latitude and longitude,
+
+96
+00:05:25.945 --> 00:05:27.708
+masque moves them together.
+
+97
+00:05:27.913 --> 00:05:31.993
+Each station gets one new location,
+the same in all of its rows.
+
+98
+00:05:32.393 --> 00:05:35.767
+If the coordinates of a station
+differ slightly between rows,
+
+99
+00:05:35.787 --> 00:05:38.423
+masque treats them as different locations.
+
+100
+00:05:38.728 --> 00:05:42.390
+To prevent this, tell masque which
+column identifies the station,
+
+101
+00:05:42.410 --> 00:05:45.258
+and each station still
+gets one new location.
+
+102
+00:05:45.728 --> 00:05:49.195
+If you share more than one clone,
+use the same random seed, because
+
+103
+00:05:49.215 --> 00:05:53.678
+with new moves each time, the average of
+the locations is close to the real one.
+
+104
+00:05:54.078 --> 00:05:56.688
+Now suppose the locations are clinics.
+
+105
+00:05:56.943 --> 00:05:58.223
+Pause and predict.
+
+106
+00:05:58.448 --> 00:06:00.918
+Is a clinic hidden after it has moved?
+
+107
+00:06:02.618 --> 00:06:07.438
+Not always, but it is harder to identify
+if there are many other clinics nearby.
+
+108
+00:06:08.208 --> 00:06:13.328
+If it is the only clinic in the area,
+people can still guess which one it is.
+
+109
+00:06:15.833 --> 00:06:19.272
+In R, set the action to keep
+for latitude and longitude,
+
+110
+00:06:19.292 --> 00:06:21.383
+so that they are not removed.
+
+111
+00:06:21.713 --> 00:06:25.223
+Then describe them in the coords
+argument, and masque moves them.
+
+112
+00:06:25.623 --> 00:06:28.368
+lat and lon give the
+names of the two columns.
+
+113
+00:06:28.388 --> 00:06:31.252
+by is the column that
+identifies the location,
+
+114
+00:06:31.272 --> 00:06:34.768
+so all rows of a station
+get the same new location.
+
+115
+00:06:34.988 --> 00:06:39.233
+Without by, rows with identical
+coordinates are treated as one location.
+
+116
+00:06:39.633 --> 00:06:41.009
+method can be donut,
+
+117
+00:06:41.029 --> 00:06:46.171
+the default, which moves a point at
+least a minimum distance, or gaussian,
+
+118
+00:06:46.191 --> 00:06:51.513
+which adds normal noise with standard
+deviation sd_km in each direction.
+
+119
+00:06:51.563 --> 00:06:56.248
+For the donut, min_km and max_km set
+the smallest and the largest distance,
+
+120
+00:06:56.268 --> 00:06:59.203
+so the possible new locations form a ring.
+
+121
+00:06:59.253 --> 00:07:03.651
+When on_land is TRUE, a point that
+would fall in the sea is moved again,
+
+122
+00:07:03.671 --> 00:07:06.363
+by a new random distance and direction.
+
+123
+00:07:06.763 --> 00:07:11.173
+The possible new locations are spread
+evenly over the area of the ring.
+
+124
+00:07:11.223 --> 00:07:13.930
+By default, each new clone
+has new random moves,
+
+125
+00:07:13.950 --> 00:07:18.453
+so anyone with several clones of the
+same table can average the locations.
+
+126
+00:07:18.503 --> 00:07:21.896
+With k clones, the typical
+error of the average decreases
+
+127
+00:07:21.916 --> 00:07:23.773
+with the square root of k.
+
+128
+00:07:23.823 --> 00:07:27.111
+For 12 clones,
+the formula gives 3.5 kilometres,
+
+129
+00:07:27.131 --> 00:07:31.083
+which is less than the
+smallest move of 5 kilometres.
+
+130
+00:07:31.483 --> 00:07:34.283
+To avoid this,
+use the same seed each time,
+
+131
+00:07:34.303 --> 00:07:39.653
+and do not change the coordinates,
+their column names or the location labels.
+
+132
+00:07:42.867 --> 00:07:43.405
+By default,
+
+133
+00:07:43.425 --> 00:07:47.292
+the clone does not preserve any
+relationships between the measurements.
+
+134
+00:07:47.312 --> 00:07:49.072
+This is called null mode.
+
+135
+00:07:49.192 --> 00:07:51.796
+Each numeric column is
+generated separately,
+
+136
+00:07:51.816 --> 00:07:54.682
+using only 11 percentiles
+of the real data.
+
+137
+00:07:55.982 --> 00:07:59.942
+Here are 32 of the real patients,
+with the youngest on the left.
+
+138
+00:08:00.092 --> 00:08:02.712
+Above them are the same
+patients ordered by height,
+
+139
+00:08:02.732 --> 00:08:05.932
+and each line connects the
+two positions of one patient.
+
+140
+00:08:06.222 --> 00:08:10.422
+Most of the lines are close to vertical,
+because older patients tend to be taller.
+
+141
+00:08:10.572 --> 00:08:12.883
+In the clone, the lines cross everywhere,
+
+142
+00:08:12.903 --> 00:08:15.762
+because age and height
+are no longer related.
+
+143
+00:08:16.162 --> 00:08:18.372
+Why would you want a clone like this?
+
+144
+00:08:18.657 --> 00:08:23.627
+Let's group the patients by treatment,
+and then by who had an infection.
+
+145
+00:08:24.027 --> 00:08:27.897
+In the real data, infections were
+about twice as common on placebo.
+
+146
+00:08:28.112 --> 00:08:30.762
+In the clone, the two groups look similar.
+
+147
+00:08:31.112 --> 00:08:34.282
+So in null mode, the clone does
+not show the result of the trial.
+
+148
+00:08:34.612 --> 00:08:35.653
+Your colleague can write
+
+149
+00:08:35.673 --> 00:08:38.892
+and test the analysis code without
+being influenced by the result.
+
+150
+00:08:39.292 --> 00:08:43.470
+If your code needs realistic
+relationships between the numeric columns,
+
+151
+00:08:43.490 --> 00:08:45.032
+use collaborate mode.
+
+152
+00:08:45.262 --> 00:08:48.062
+Collaborate mode still leaves
+out the effect of the treatment.
+
+153
+00:08:48.182 --> 00:08:52.482
+masque can include it if you ask,
+but then the clone reveals the result.
+
+154
+00:08:52.882 --> 00:08:58.142
+A collaborate clone is also closer
+to your data, so check two settings.
+
+155
+00:08:58.252 --> 00:09:02.652
+When the hospital is part of the design,
+collaborate mode keeps its real name.
+
+156
+00:09:02.882 --> 00:09:06.502
+To use codes instead,
+set the action to alias.
+
+157
+00:09:06.522 --> 00:09:09.332
+The dates are the real ones,
+in a different order.
+
+158
+00:09:09.387 --> 00:09:13.907
+To replace them with random dates from
+the same period, set the action to noise.
+
+159
+00:09:16.167 --> 00:09:19.950
+The function mask makes the clone,
+and these are its arguments,
+
+160
+00:09:19.970 --> 00:09:24.557
+with the default values for all except
+the data, the plan and the seed.
+
+161
+00:09:24.607 --> 00:09:28.027
+df is your data, and roles is your plan.
+
+162
+00:09:28.077 --> 00:09:31.277
+mode can be null, collaborate or local.
+
+163
+00:09:31.327 --> 00:09:36.577
+A local clone can contain real values,
+so it is only for your own use.
+
+164
+00:09:36.627 --> 00:09:39.157
+seed makes the result reproducible.
+
+165
+00:09:39.207 --> 00:09:40.433
+Keep the seed private,
+
+166
+00:09:40.453 --> 00:09:45.227
+because it could help someone to undo
+the codes and the moves of the locations.
+
+167
+00:09:45.277 --> 00:09:48.057
+clean removes extra spaces from labels.
+
+168
+00:09:48.107 --> 00:09:51.687
+Invalid column names are always repaired,
+whatever you choose here.
+
+169
+00:09:51.737 --> 00:09:55.307
+alias_names replaces the
+column names with codes.
+
+170
+00:09:55.357 --> 00:09:56.762
+When conditional is TRUE,
+
+171
+00:09:56.782 --> 00:10:01.265
+masque generates the numbers separately
+within each treatment and design group,
+
+172
+00:10:01.285 --> 00:10:04.037
+so the clone includes
+the treatment effect.
+
+173
+00:10:04.087 --> 00:10:06.527
+It does not work in null mode.
+
+174
+00:10:06.577 --> 00:10:11.414
+If these groups are too small, masque
+stops grouping by some design columns,
+
+175
+00:10:11.434 --> 00:10:14.547
+and ladder decides which
+are left out first.
+
+176
+00:10:14.597 --> 00:10:16.947
+coords describes the coordinates.
+
+177
+00:10:16.997 --> 00:10:20.360
+events generates the time of an
+event together with its status,
+
+178
+00:10:20.380 --> 00:10:23.687
+such as the day of an infection
+and whether it occurred.
+
+179
+00:10:23.737 --> 00:10:27.027
+Both columns must be outcomes
+with the action scramble.
+
+180
+00:10:27.077 --> 00:10:30.681
+When grain is TRUE and a value
+is the same for a whole hospital,
+
+181
+00:10:30.701 --> 00:10:33.437
+masque generates it
+once for that hospital.
+
+182
+00:10:33.487 --> 00:10:36.407
+allow_unmasked_coords is FALSE by default,
+
+183
+00:10:36.427 --> 00:10:42.187
+so masque stops if a column named like
+a coordinate would be copied unchanged.
+
+184
+00:10:42.237 --> 00:10:44.617
+Check columns with other names yourself.
+
+185
+00:10:44.667 --> 00:10:47.907
+If you keep a real outcome,
+it is in the clone.
+
+186
+00:10:47.957 --> 00:10:52.887
+masque warns you about this,
+unless you set allow_kept_outcome to TRUE.
+
+187
+00:10:52.937 --> 00:10:56.977
+noise can be summary, which uses
+percentiles of the real column,
+
+188
+00:10:56.997 --> 00:11:00.597
+or standard, which uses
+only the type of the column.
+
+189
+00:11:00.647 --> 00:11:02.623
+quiet turns off the warning you get
+
+190
+00:11:02.643 --> 00:11:07.107
+when a plan made for a null or
+collaborate clone is used for a local one.
+
+191
+00:11:07.507 --> 00:11:11.007
+This is how null mode generates
+a number, such as age.
+
+192
+00:11:11.207 --> 00:11:12.981
+It uses the first percentile,
+
+193
+00:11:13.001 --> 00:11:17.722
+the nine deciles and the ninety-ninth
+percentile, which gives 11 points.
+
+194
+00:11:17.742 --> 00:11:22.142
+It chooses one of the ten intervals at
+random, and then a random value inside it.
+
+195
+00:11:22.477 --> 00:11:24.993
+Each numeric column is
+generated independently,
+
+196
+00:11:25.013 --> 00:11:28.497
+so the expected covariance
+between any two of them is zero.
+
+197
+00:11:31.400 --> 00:11:35.960
+How does collaborate mode preserve a
+relationship without copying the patients?
+
+198
+00:11:36.235 --> 00:11:39.675
+Let's rank the patients by age,
+and then by height.
+
+199
+00:11:39.880 --> 00:11:42.750
+Each point shows the two
+ranks of one patient.
+
+200
+00:11:43.150 --> 00:11:47.110
+This plot shows only the ranks,
+and not the ages or heights.
+
+201
+00:11:47.265 --> 00:11:51.635
+What is left is the relationship between
+the two, which is called a copula.
+
+202
+00:11:53.335 --> 00:11:56.365
+masque measures the strength
+of this relationship.
+
+203
+00:11:56.535 --> 00:12:00.485
+It then generates new points with
+a relationship of similar strength.
+
+204
+00:12:00.795 --> 00:12:04.223
+Finally, it converts the ranks
+back to ages and heights,
+
+205
+00:12:04.243 --> 00:12:06.205
+with a small random change.
+
+206
+00:12:06.605 --> 00:12:08.485
+This method has a limitation.
+
+207
+00:12:08.535 --> 00:12:12.451
+It cannot capture non-linear
+relationships that change direction,
+
+208
+00:12:12.471 --> 00:12:15.375
+such as an increase
+followed by a decrease.
+
+209
+00:12:15.425 --> 00:12:18.294
+masque uses one number
+for each pair of columns,
+
+210
+00:12:18.314 --> 00:12:22.388
+a type of correlation, which measures
+how consistently one increases
+
+211
+00:12:22.408 --> 00:12:24.875
+or decreases as the other increases.
+
+212
+00:12:24.925 --> 00:12:27.367
+In the clone, a curve that only increases,
+
+213
+00:12:27.387 --> 00:12:32.025
+or only decreases, keeps its direction,
+but the points are more scattered.
+
+214
+00:12:32.425 --> 00:12:35.143
+In this made-up example,
+one variable increases
+
+215
+00:12:35.163 --> 00:12:39.075
+and then decreases by the same amount,
+as the other increases.
+
+216
+00:12:39.775 --> 00:12:42.455
+In the clone, the relationship is lost.
+
+217
+00:12:44.917 --> 00:12:46.138
+A copula combines the
+
+218
+00:12:46.158 --> 00:12:50.477
+distributions of the individual
+columns into one joint distribution.
+
+219
+00:12:50.742 --> 00:12:52.476
+masque uses the Gaussian copula,
+
+220
+00:12:52.496 --> 00:12:55.812
+which is based on the
+multivariate normal distribution.
+
+221
+00:12:56.212 --> 00:12:58.036
+For each column, we take the ranks,
+
+222
+00:12:58.056 --> 00:13:01.572
+divide them by n plus one,
+and convert them to normal scores.
+
+223
+00:13:01.892 --> 00:13:05.392
+A normal score is the standard
+normal quantile for that proportion.
+
+224
+00:13:05.667 --> 00:13:08.513
+The covariance matrix of these
+scores is the only information
+
+225
+00:13:08.533 --> 00:13:11.842
+that masque uses about the
+relationships between numeric columns.
+
+226
+00:13:11.862 --> 00:13:16.102
+For age and height,
+the correlation of the scores is 0.821.
+
+227
+00:13:16.502 --> 00:13:20.662
+In collaborate mode, we generate new
+normal scores with this covariance,
+
+228
+00:13:20.682 --> 00:13:25.247
+convert them to probabilities, and take
+the matching quantiles of each column.
+
+229
+00:13:25.267 --> 00:13:27.575
+masque then adds a small random change,
+
+230
+00:13:27.595 --> 00:13:30.462
+about the size of the
+rounding in the data.
+
+231
+00:13:30.862 --> 00:13:34.962
+Why is a relationship lost when
+it increases and then decreases?
+
+232
+00:13:35.257 --> 00:13:41.277
+Suppose x is symmetric around zero, and y
+depends only on the absolute value of x.
+
+233
+00:13:41.467 --> 00:13:42.798
+When x changes sign,
+
+234
+00:13:42.818 --> 00:13:47.307
+its score changes sign too,
+but the score of y stays the same.
+
+235
+00:13:47.607 --> 00:13:50.207
+When we multiply the
+two scores and average,
+
+236
+00:13:50.227 --> 00:13:52.828
+the positive and negative
+values cancel out,
+
+237
+00:13:52.848 --> 00:13:57.377
+so the covariance is zero, and the
+clone treats x and y as independent.
+
+238
+00:14:01.183 --> 00:14:02.458
+When masque makes a clone,
+
+239
+00:14:02.478 --> 00:14:05.963
+it checks for columns that could
+reveal too much, and warns you.
+
+240
+00:14:06.238 --> 00:14:09.598
+masque also creates a recipe,
+which you keep private.
+
+241
+00:14:09.998 --> 00:14:13.338
+Your colleague writes the code
+using the clone and sends it to you.
+
+242
+00:14:13.543 --> 00:14:16.863
+You use the recipe to put the
+same codes into your real data.
+
+243
+00:14:17.228 --> 00:14:20.258
+Then you run the code on the real data,
+on your own computer.
+
+244
+00:14:20.448 --> 00:14:21.656
+Finally, you use the recipe
+
+245
+00:14:21.676 --> 00:14:24.658
+to convert the codes in the
+results back to the real names.
+
+246
+00:14:24.713 --> 00:14:26.933
+Your colleague has only seen the clone.
+
+247
+00:14:27.333 --> 00:14:29.513
+The clone is for developing code.
+
+248
+00:14:29.563 --> 00:14:32.759
+It still contains some
+information about the real data,
+
+249
+00:14:32.779 --> 00:14:34.747
+such as the size of each hospital,
+
+250
+00:14:34.767 --> 00:14:38.633
+so it does not guarantee privacy
+and should not be published.
+
+251
+00:14:38.683 --> 00:14:42.633
+Before you share a clone, check that you
+are allowed to, even with a colleague.
+
+252
+00:14:45.333 --> 00:14:49.174
+In R, synthetic takes the output
+of mask and returns the clone,
+
+253
+00:14:49.194 --> 00:14:51.823
+and recipe returns the private recipe.
+
+254
+00:14:52.188 --> 00:14:53.700
+Before you share the clone,
+
+255
+00:14:53.720 --> 00:14:57.458
+run audit_mask, which rates how
+much each column could reveal.
+
+256
+00:14:57.478 --> 00:15:00.013
+Its argument m is the output of mask.
+
+257
+00:15:00.033 --> 00:15:04.288
+original is the real data, which you
+need to supply for a local clone.
+
+258
+00:15:04.308 --> 00:15:06.838
+When print is TRUE,
+it displays the report.
+
+259
+00:15:07.013 --> 00:15:10.453
+A low rating does not mean that
+the clone is safe to publish.
+
+260
+00:15:10.853 --> 00:15:15.176
+When you receive the code, apply_recipe
+takes the real data and the recipe,
+
+261
+00:15:15.196 --> 00:15:19.143
+and converts the data to the
+names and codes used in the clone.
+
+262
+00:15:19.368 --> 00:15:20.759
+When check_integrity is TRUE,
+
+263
+00:15:20.779 --> 00:15:24.338
+you get an error if the data have
+changed since you made the clone.
+
+264
+00:15:24.423 --> 00:15:28.030
+unmask takes the results and the recipe,
+and converts the codes back
+
+265
+00:15:28.050 --> 00:15:31.603
+to the real names, as long as
+the column names are unchanged.
+
+266
+00:15:31.738 --> 00:15:33.379
+If the result is a single vector,
+
+267
+00:15:33.399 --> 00:15:36.568
+use the column argument to
+say which column it came from.
+
+268
+00:15:36.968 --> 00:15:39.219
+save_recipe saves the recipe to a file,
+
+269
+00:15:39.239 --> 00:15:42.858
+and you should never give it
+to anyone who has the clone.
+
+270
+00:15:45.767 --> 00:15:48.117
+You can also use clones to plan a study.
+
+271
+00:15:48.137 --> 00:15:49.939
+Make many clones in null mode,
+
+272
+00:15:49.959 --> 00:15:54.207
+add an effect of a known size to
+each one, and run your analysis.
+
+273
+00:15:54.302 --> 00:15:55.544
+The proportion of clones in
+
+274
+00:15:55.564 --> 00:15:59.042
+which you detect the effect is an
+estimate of the statistical power.
+
+275
+00:15:59.332 --> 00:16:02.796
+This is valid only if the new study
+has a similar size and design,
+
+276
+00:16:02.816 --> 00:16:04.912
+and its data look like the clones.
