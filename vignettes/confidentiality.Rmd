@@ -685,6 +685,11 @@ who has reviewed the findings and still wants to proceed can pass
 recipe's warnings. `write_set()` and `handover()` do not, so keep a note of
 it when you use those.
 
+A label also counts as a one-row label when all its rows are one real row listed
+again, as in a table that holds every person twice. The audit sees this only
+where another covariate or outcome tells that row apart. It misses repeated
+visits that show only a town and a sex, so remove repeated rows first.
+
 Each column is also graded on how far its row-by-row match with the
 original exceeds what chance gives.
 `attr(audit_mask(m, print = FALSE), "joint")` holds the table-level checks: rows whose every

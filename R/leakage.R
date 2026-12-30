@@ -19,6 +19,9 @@
   design_cols <- intersect(
     rec@roles$col[rec@roles$role == "design"], names(df)
   )
+  fixed_cols <- intersect(
+    rec@roles$col[rec@roles$role %in% c("design", "treatment", "id")], names(df)
+  )
   grain <- if (S7::prop_exists(rec, "grain")) rec@grain else list()
   unit_grain <- Filter(function(g) identical(g$synthesised, "unit"), grain)
   grained <- unlist(lapply(unit_grain, `[[`, "cols"), use.names = FALSE)
@@ -122,6 +125,9 @@
       tbl <- table(as.character(x_clean))
       freq_min <- if (length(tbl)) as.integer(min(tbl)) else NA_integer_
     }
+    repeated_row <- in_synth && role == "covariate" && .shareable_mode(mode) &&
+      isTRUE(freq_min > 1L) &&
+      .label_repeats_one_row(df, col, intersect(cols, names(synth)), fixed_cols)
 
     na_pct <- 100 * sum(is.na(x)) / n
 
@@ -145,7 +151,8 @@
       by_excess = by_excess, grained = is_grained,
       allow_kept_outcome = allow_kept_outcome,
       value_set_pct = if (is.null(value_set)) NA_real_ else value_set$pct,
-      row_track = row_track, few_units = few_units
+      row_track = row_track, few_units = few_units,
+      repeated_row = repeated_row
     )
 
     notes <- .audit_notes(
@@ -155,7 +162,7 @@
       two_valued = two_valued || by_excess,
       allow_kept_outcome = allow_kept_outcome,
       row_grain = Filter(function(g) col %in% g$cols, row_grain),
-      few_units = few_units,
+      few_units = few_units, repeated_row = repeated_row,
       value_set = value_set, linked = col %in% linked,
       event = if (col %in% unlist(lapply(events, `[[`, "status"))) {
         "status"
@@ -324,6 +331,30 @@
 .row_group_id <- function(cols) {
   codes <- lapply(cols, function(x) match(x, unique(x)))
   data.table::frankv(codes, ties.method = "dense")
+}
+
+# TRUE when all rows of some label of `col` are one real row listed again. They
+# are equal on every column in `kept`, those of the clone, and what they hold
+# outside `col` and the `fixed` columns occurs under no other label. Without that
+# second part, identical replicates or the plots of a site would count.
+.label_repeats_one_row <- function(df, col, kept, fixed) {
+  rest <- setdiff(kept, c(col, fixed))
+  if (!length(rest)) {
+    return(FALSE)
+  }
+  x <- as.character(df[[col]])
+  label <- match(x, unique(x))
+  if (max(label) < 2L) {
+    return(FALSE)
+  }
+  # The number of different `b` beside each `a`, row by row.
+  n_beside <- function(a, b) {
+    pairs <- unique(data.table::data.table(a = a, b = b))
+    tabulate(pairs$a, max(a))[a]
+  }
+  same_row <- n_beside(label, .row_group_id(.cols(df, union(kept, col)))) == 1L
+  apart <- n_beside(.row_group_id(.cols(df, rest)), label) == 1L
+  any(!is.na(x) & same_row & apart)
 }
 
 # For each row of `cand`, whether the same combination occurs in `ref`; both
@@ -764,7 +795,8 @@
   same_row_excess = NA_real_, same_row_sd = NA_real_, two_valued = FALSE,
   linked = FALSE, by_excess = FALSE, grained = FALSE,
   allow_kept_outcome = FALSE, value_set_pct = NA_real_,
-  row_track = list(all = NA_real_, within = NA_real_), few_units = FALSE
+  row_track = list(all = NA_real_, within = NA_real_), few_units = FALSE,
+  repeated_row = FALSE
 ) {
   # `collab` covers null mode too: both clones are meant to leave the owner,
   # so "collaborate" in the rules below means either.
@@ -801,11 +833,11 @@
     return("high")
   }
 
-  # 3. Categorical or linked covariate with a frequency-1 level in collaborate:
-  #    HIGH. A linked column is coded in place whatever its action.
+  # 3. Categorical or linked covariate with a frequency-1 level in collaborate,
+  #    or a level whose rows are all one real row listed again: HIGH. A linked column is coded in place whatever its action.
   if (role == "covariate" && in_synth &&
     (kind %in% c("factor", "character", "logical") || isTRUE(linked)) &&
-    collab && !is.na(freq_min) && freq_min == 1L &&
+    collab && (isTRUE(freq_min == 1L) || isTRUE(repeated_row)) &&
     (isTRUE(linked) || !identical(action, "noise"))) {
     return("high")
   }
@@ -882,7 +914,7 @@
                          leakage_class, exact_match_pct, freq_min,
                          coarsened = FALSE, same = NULL, two_valued = FALSE,
                          allow_kept_outcome = FALSE, row_grain = list(),
-                         few_units = FALSE,
+                         few_units = FALSE, repeated_row = FALSE,
                          value_set = NULL, linked = FALSE, event = NULL) {
   collab <- .shareable_mode(mode)
   bits <- character()
@@ -941,10 +973,14 @@
   if (alias_status == "passthrough" && role == "treatment" && collab) {
     bits <- c(bits, "treatment passthrough in a clone meant to be shared (unexpected)")
   }
-  if (!is.na(freq_min) && freq_min == 1L && role == "covariate" && collab &&
-    alias_status != "dropped" &&
+  if ((isTRUE(freq_min == 1L) || isTRUE(repeated_row)) &&
+    role == "covariate" && collab && alias_status != "dropped" &&
     (isTRUE(linked) || !identical(action, "noise"))) {
-    bits <- c(bits, "rare level (freq = 1)")
+    bits <- c(bits, if (isTRUE(repeated_row)) {
+      "rare level (one real row, listed more than once)"
+    } else {
+      "rare level (freq = 1)"
+    })
   }
   if (!is.na(exact_match_pct) && exact_match_pct > 1 && collab &&
     !isTRUE(two_valued)) {

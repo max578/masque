@@ -96,7 +96,11 @@ recipe records.
 \item Treatment unaliased in collaborate -> \code{high}. A numeric treatment
 (a dose) is aliased like a categorical one.
 \item Categorical or linked covariate with a frequency-1 level in
-collaborate -> \code{high}.
+collaborate -> \code{high}. So is one with a level whose rows are all one real
+row listed again: they are equal on every column of the clone, and their
+other covariates and outcomes occur with no other level. Repeated rows
+are missed where those columns do not tell the row apart, as when
+every visit of a patient shows only a town and a sex.
 \item Covariate or outcome linked across the tables of a set, which
 \code{\link[=mask_set]{mask_set()}} does when \code{links} names it -> \code{medium}.
 \item Outcome with exact-match-pct > 1\\% in collaborate -> \code{medium}.

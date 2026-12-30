@@ -138,6 +138,12 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label held by one row as high when the factor also has
   a level that no row uses, as after a filter. It was graded low, and the
   writers let it through.
+* `audit_mask()` grades a label as high when all its rows are one real row listed
+  again, as when every person is in the table twice. It was graded low. The
+  check needs another covariate or outcome that tells the row apart, so it
+  misses repeated visits that show only a town and a sex. A trial with identical
+  replicates can be refused when a measurement holds one value per variety. Give
+  the label column the action `noise`, or use the default mode.
 * `audit_mask()` counts the plots of each block when blocks are numbered within
   a site, as rep 1 to 4. A conditional clone that followed such small blocks
   closely was graded low.

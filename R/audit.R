@@ -71,7 +71,11 @@
 #'   \item Treatment unaliased in collaborate -> `high`. A numeric treatment
 #'     (a dose) is aliased like a categorical one.
 #'   \item Categorical or linked covariate with a frequency-1 level in
-#'     collaborate -> `high`.
+#'     collaborate -> `high`. So is one with a level whose rows are all one real
+#'     row listed again: they are equal on every column of the clone, and their
+#'     other covariates and outcomes occur with no other level. Repeated rows
+#'     are missed where those columns do not tell the row apart, as when
+#'     every visit of a patient shows only a town and a sex.
 #'   \item Covariate or outcome linked across the tables of a set, which
 #'     [mask_set()] does when `links` names it -> `medium`.
 #'   \item Outcome with exact-match-pct > 1\% in collaborate -> `medium`.
