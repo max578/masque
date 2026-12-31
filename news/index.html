@@ -15,10 +15,12 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/intro_video.html">Video</a></li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/getting_started.html">Getting started with masque</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/intro_video.html">Video: how to share a confidential table</a></li>
+    <li><a class="dropdown-item" href="../articles/getting_started.html">Getting started with masque</a></li>
     <li><a class="dropdown-item" href="../articles/recipe_anatomy.html">Recipe anatomy and the round-trip</a></li>
     <li><a class="dropdown-item" href="../articles/confidentiality.html">Confidentiality and the threat model</a></li>
     <li><a class="dropdown-item" href="../articles/design_preservation.html">What a conditional clone keeps of the design</a></li>
@@ -38,7 +40,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.18.0" id="masque-0180">masque 0.18.0<a class="anchor" aria-label="anchor" href="#masque-0180"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.18.0" id="masque-0180">masque 0.18.0<a class="anchor" aria-label="anchor" href="#masque-0180"></a></h2><p class="text-muted">CRAN release: 2026-12-01</p>
 <div class="section level3">
 <h3 id="breaking-changes-0-18-0">Breaking changes<a class="anchor" aria-label="anchor" href="#breaking-changes-0-18-0"></a></h3>
 <ul><li>The default clone now carries no information beyond the design. A new mode, <code>"null"</code>, is the default of <code><a href="../reference/propose_roles.html">propose_roles()</a></code>, <code><a href="../reference/mask.html">mask()</a></code>, <code><a href="../reference/mask_set.html">mask_set()</a></code> and <code><a href="../reference/masque.html">masque()</a></code>. By default, every outcome and covariate is simulated independently. Each numeric column keeps only an eleven-point summary: its 1st percentile, deciles and 99th percentile. Only the experimental design and the pattern of missing values are kept exactly, category labels are replaced by codes, and numeric design columns are kept. Identifier, free-text and unsupported columns are dropped.</li>

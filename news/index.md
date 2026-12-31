@@ -2,6 +2,8 @@
 
 ## masque 0.18.0
 
+CRAN release: 2026-12-01
+
 ### Breaking changes
 
 - The default clone now carries no information beyond the design. A new

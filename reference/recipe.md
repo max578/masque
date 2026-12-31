@@ -41,7 +41,7 @@ m <- mask(iris, r, seed = 1)
 recipe(m)
 #> 
 #> ── masque_recipe ───────────────────────────────────────────────────────────────
-#> • Created: 2026-11-25 05:55:25 UTC
+#> • Created: 2026-12-31 01:22:15 UTC
 #> • Mode: null
 #> • Clone fidelity: null (independent draws; design and missing-value pattern
 #>   exact)

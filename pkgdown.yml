@@ -6,8 +6,9 @@ articles:
   controls: controls.html
   design_preservation: design_preservation.html
   getting_started: getting_started.html
+  articles/intro_video: intro_video.html
   recipe_anatomy: recipe_anatomy.html
-last_built: 2026-11-25T05:55Z
+last_built: 2026-12-31T01:22Z
 urls:
   reference: https://max578.github.io/masque/reference
   article: https://max578.github.io/masque/articles
