@@ -138,7 +138,7 @@
     "\"drop\")}, then mask again. {.val noise} also clears a covariate or an ",
     "outcome, unless its name suggests personal data. {.val alias} clears a ",
     "treatment. For a table check in brackets, do this to one or more of its ",
-    "columns.",
+    "columns, often several, or use the default mode.",
     if (is_set) paste0(
       " {.arg links} overrides an action: for a column it names, take it out ",
       "of {.arg links} or out of the table first."

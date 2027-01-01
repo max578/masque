@@ -162,7 +162,7 @@
         msg <- sprintf(
           paste0(
             "%s %s constant within %s and %s fewer than %d different values. The ",
-            "clone still shows the few real values of %s. Use the action ",
+            "clone still shows roughly the few real values of %s. Use the action ",
             "\"noise\" or \"drop\" to hide them."
           ),
           paste(few, collapse = ", "), if (length(few) > 1L) "are" else "is",

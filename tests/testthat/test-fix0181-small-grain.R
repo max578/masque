@@ -57,7 +57,8 @@ test_that("three real values over six units show too, and are medium", {
   z <- mask_sites(d)
   hit <- z$warnings == "masque_grain_small_units"
   expect_identical(sum(hit), 1L)
-  expect_match(said(z$texts[hit]), "still shows the few real values of rain")
+  expect_match(said(z$texts[hit]),
+               "still shows roughly the few real values of rain")
   expect_identical(grade_of(z$value, "rain"), "medium")
   expect_match(grade_of(z$value, "rain", "notes"), "few real values")
   # The clone keeps the grain: one value per site.

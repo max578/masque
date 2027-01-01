@@ -115,16 +115,20 @@ construction; all three are graded on \code{excess_pct} instead.
 \item Content column whose \code{excess_pct} is at least 10 points and four
 binomial standard deviations in collaborate -> \code{medium}.
 \item Joint match excess of at least 20 points and four permutation
-standard deviations -> \code{high} (5 points -> \code{medium}); rare-cross
-excess of at least 3 cells and four standard deviations -> \code{high}
+standard deviations -> \code{high} (5 points -> \code{medium}). \code{whole_row} is
+also \code{high} when the real rows cover at least half of the room between
+chance and 100 per cent, with an excess of at least two rows and four standard
+deviations: where yes is rare, chance alone finds most rows. A yes/no
+column with a single yes cannot be judged, so look at that row yourself.
+Rare-cross excess of at least 3 cells and four standard deviations -> \code{high}
 (1 cell and three -> \code{medium}). Two closely related
 measurements recorded to one decimal often reach \code{high}, because the
 clone repeats more real rows than a fresh sample would: give one the
 action \code{noise}, use the default mode, or review the clone and pass
 \code{allow_high = TRUE} to the writer. The chance share of \code{whole_row} and
 \code{same_row_joint} ignores the relation between columns, so three or more
-strongly related yes/no columns can reach \code{high} with no row copied; six
-often do. Use the default mode for such a table, or review the clone as
+related yes/no columns (0/1), or rating scores stored as numbers, can
+reach \code{high} with no row copied; six strongly related ones often do. Use the default mode for such a table, or review the clone as
 above. In collaborate mode
 these verdicts raise \code{masque_high_leakage} and block package-managed
 writers; in local mode they are reported in the notes and graded \code{low}.
@@ -137,8 +141,9 @@ a note saying the clone does not keep that grain. With fewer than five units
 and the action \code{scramble}, the few real values can be read from the clone, and
 the column is graded \code{medium} in collaborate. So is a scrambled column
 of decimal numbers that is constant within a design unit and has fewer than
-five different values. A few whole numbers over five or more units show as
-clearly and are graded \code{low}, because codes and scores repeat by nature.
+five different values, which show roughly. A few whole numbers over five or
+more units show almost exactly and are graded \code{low}, because codes and scores
+repeat by nature.
 
 The grade of a re-simulated number compares rows. A shift on a design level
 of three or four rows, with within-level noise as large as the signal, can

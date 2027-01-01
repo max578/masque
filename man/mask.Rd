@@ -230,8 +230,9 @@ fewer than five units is synthesised row by row instead, with a
 \code{masque_grain_small_units} warning. That does not hide the values: the
 clone still shows the few real ones, and \code{\link[=audit_mask]{audit_mask()}} grades a scrambled
 column of that kind medium. Decimal numbers with fewer than five different
-values over more units get the same warning and grade. Use the action
-\code{noise} or \code{drop} to hide them.
+values over more units get the same warning and grade, and show roughly.
+Whole numbers show almost exactly, and over five or more units they get
+neither. Use the action \code{noise} or \code{drop} to hide them.
 Each grain is recorded on the recipe
 (\code{grain}) with a line in its warnings. \code{FALSE} synthesises every column
 row by row, as masque 0.15 did; detected grains are still recorded.

@@ -553,9 +553,9 @@ jittered, and a grain with fewer than five units is synthesised row by
 row instead, with a `masque_grain_small_units` warning. The clone then does not
 keep that grain. It still shows the few real values: the rainfall of four sites
 can be read from a collaborate clone, and `audit_mask()` grades the column
-medium. Three rainfalls shared by six sites can be read too. They are graded
-medium when recorded with decimals. In whole millimetres they are graded low,
-because whole numbers such as codes and scores repeat by nature, so look for
+medium. Three rainfalls shared by six sites show too. Recorded with decimals
+they show roughly and are graded medium. In whole millimetres they show almost
+exactly and are still graded low, because whole numbers such as codes and scores repeat by nature, so look for
 such a column yourself. Give it the action `noise` or `drop` to hide the values.
 `grain = FALSE`
 synthesises every column row by row.
@@ -704,19 +704,24 @@ HIGH table-level finding blocks the writers as a column finding does. Two
 kinds of table give a collaborate clone made largely of real rows, which is
 refused: numeric columns computed from one another, such as one yield in three
 units, and a yes/no column beside a precise measurement that it largely
-decides. Keep only one of such columns, or use the default mode.
+decides, however rare yes is. A yes/no column with a single yes cannot be judged,
+so look at that row yourself. Keep only one of such columns, or use the default
+mode.
 
 Two closely related measurements recorded to one decimal, with values only a few
 units apart, such as soil pH and conductivity, are often refused too. The clone
 repeats more real rows than a fresh sample would: 37 per cent against 25 at 100
-rows and a correlation of 0.90. About half of such clones were refused in our
-simulations, and all of them at 0.97. Give one of the two columns the action
+rows and a correlation of 0.90. In our simulations few to most of such clones were
+refused at 0.90, more where the values are closer together, and most or all at
+0.97. Give one of the two columns the action
 `noise`, or use the default mode. A data owner who has reviewed the clone can
 pass `allow_high = TRUE`.
 
-Several strongly related yes/no columns, such as six symptoms of one illness, are
-often refused as well: 18 of 20 clones in our simulations at 200 rows and a
-latent correlation of 0.80, and none at 0.50. Few different rows are possible in
+Several related yes/no columns stored as 0/1, such as six symptoms of one illness,
+are often refused as well. In our simulations of 200 people and a latent
+correlation of 0.80, nearly all clones were refused when half the answers were
+yes and about half of them when one in ten was. At a correlation of 0.50 it was
+three in ten and almost none. Rating scores stored as numbers behave alike. Few different rows are possible in
 such a table, so a fresh sample would repeat most of them too, and the audit
 cannot tell the two apart. Use the default mode, or review the clone and pass
 `allow_high = TRUE`.

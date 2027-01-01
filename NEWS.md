@@ -72,14 +72,16 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` finds real rows in a collaborate clone whose numbers were
   jittered, as with one yield recorded in three units, or a yes/no column beside
   a precise measurement that it largely decides. Such a clone is now graded high
-  and not written, also when real rows occur more than once. Clones of two
+  and not written, also when real rows occur more than once or when yes is rare.
+  A column with a single yes cannot be judged. Clones of two
   closely related measurements recorded to one decimal are often refused too,
   because they repeat more real rows than a fresh sample would. Give one of the
   columns the action `noise`, use the default mode, or pass `allow_high = TRUE`
   after your own review. Do not search for a seed that passes. Real rows that
   land on another site do not count, so with many sites a clone can still pass.
-  A table of several strongly related yes/no columns is often refused as well,
-  although a fresh sample would repeat most of its rows too. Use the default mode
+  A table of several related 0/1 columns, or of rating scores stored as numbers,
+  is often refused as well, although a fresh sample would repeat most of its
+  rows too. Use the default mode
   for it, or `allow_high = TRUE` after your own review.
 * An ordered factor is unordered in a default clone, as it already was after
   `apply_recipe()`, so a model has the same terms on both tables. Its codes are
@@ -121,8 +123,9 @@ clone made with 0.18.0 or earlier, make a new one.
   a site, such as rainfall, was protected in a collaborate clone of fewer than
   five sites. The clone shows such values. The warning and the help now say so,
   also for fewer than five different decimal numbers over more sites, and
-  `audit_mask()` grades the column medium. Whole numbers over five or more sites
-  show as clearly, without a warning. The action `noise` or `drop` hides them.
+  `audit_mask()` grades the column medium. Such decimals show roughly. Whole
+  numbers show almost exactly, over five or more sites without a warning. The
+  action `noise` or `drop` hides them.
 * `audit_mask()` grades free text with the action `scramble` as medium, as it
   does kept text, because every real string is in the clone. It was graded low.
 * `write_set(overwrite = TRUE)` names the CSV files in the folder that the set
