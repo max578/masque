@@ -1,6 +1,6 @@
 # The whole-row check reads a jittered number at the recorded precision, so it
 # counts the real rows of a clone. It is HIGH when they exceed chance, however
-# often a real row occurs, and medium only where few different rows are possible.
+# often a real row occurs and however few different rows are possible.
 
 # Percent of clone rows that are real rows at the decimals `digits`.
 real_rows <- function(clone, original, digits) {
@@ -80,14 +80,44 @@ six_flags <- function() {
   })
 }
 
-test_that("a table where few rows are possible is medium and can be written", {
+test_that("a table where few rows are possible is HIGH too", {
   d <- six_flags()
   z <- whole_row(d)
   expect_gt(z$observed, 90)
-  expect_identical(z$grade, "medium")
-  expect_match(z$notes, "few different rows are possible")
-  expect_false("masque_high_leakage" %in% z$warnings)
-  expect_match(whole_row(d, "local")$notes, "MEDIUM when shared")
+  expect_identical(z$grade, "high")
+  expect_true("masque_high_leakage" %in% z$warnings)
+  expect_match(whole_row(d, "local")$notes, "HIGH when shared")
+})
+
+# A measurement in two units beside a yes/no column. Only 56 of 200 people were
+# measured; the others hold `rest`.
+part_measured <- function(seed, rest) {
+  withr::with_seed(seed, {
+    mgdl <- rep(rest, 200L)
+    mgdl[sample(200L, 56L)] <- round(stats::rnorm(56L, 110, 25), 1)
+    data.frame(
+      mgdl = mgdl, mmol = round(mgdl / 18.016, 2),
+      smoker = stats::rbinom(200L, 1L, if (is.na(rest)) 0.5 else 0.05)
+    )
+  })
+}
+
+test_that("real rows are HIGH where most rows share one value or are missing", {
+  for (rest in c(0, NA)) {
+    for (seed in 1:5) {
+      d <- part_measured(seed, rest)
+      z <- whole_row(d)
+      clone <- synthetic(z$m)
+      clone <- clone[!is.na(clone$mgdl) & clone$mgdl > 20, ]
+      expect_gt(real_rows(clone, d, c(mgdl = 1, mmol = 2, smoker = 0)), 25)
+      expect_identical(z$grade, "high")
+      expect_true("masque_high_leakage" %in% z$warnings)
+      expect_error(
+        suppressMessages(handover(z$m, withr::local_tempfile())),
+        "whole-row match"
+      )
+    }
+  }
 })
 
 test_that("a yes/no column beside a precise measurement is HIGH", {
@@ -134,7 +164,7 @@ test_that("so is a conditional one", {
 })
 
 test_that("repeating every row does not change the grade of six flags", {
-  expect_identical(whole_row(repeated(six_flags(), 2L))$grade, "medium")
+  expect_identical(whole_row(repeated(six_flags(), 2L))$grade, "high")
 })
 
 test_that("a copy is HIGH where one label names each row", {

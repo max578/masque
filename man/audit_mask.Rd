@@ -100,7 +100,8 @@ collaborate -> \code{high}. So is one with a level whose rows are all one real
 row listed again: they are equal on every column of the clone, and their
 other covariates and outcomes occur with no other level. Repeated rows
 are missed where those columns do not tell the row apart, as when
-every visit of a patient shows only a town and a sex.
+every visit of a patient shows only a town and a sex, and where any
+column differs between the rows, such as a visit number.
 \item Covariate or outcome linked across the tables of a set, which
 \code{\link[=mask_set]{mask_set()}} does when \code{links} names it -> \code{medium}.
 \item Outcome with exact-match-pct > 1\\% in collaborate -> \code{medium}.
@@ -116,17 +117,15 @@ binomial standard deviations in collaborate -> \code{medium}.
 \item Joint match excess of at least 20 points and four permutation
 standard deviations -> \code{high} (5 points -> \code{medium}); rare-cross
 excess of at least 3 cells and four standard deviations -> \code{high}
-(1 cell and three -> \code{medium}). A \code{whole_row} excess stops at \code{medium}
-where few different rows are possible, as with six related yes/no
-columns, and the notes say so. The test: columns drawn one by one from
-the original already give a real row at least half the time, not counting
-a value that only one different real row holds. Two closely related
+(1 cell and three -> \code{medium}). Two closely related
 measurements recorded to one decimal often reach \code{high}, because the
 clone repeats more real rows than a fresh sample would: give one the
 action \code{noise}, use the default mode, or review the clone and pass
-\code{allow_high = TRUE} to the writer. The chance share of \code{same_row_joint}
-ignores the relation between columns, so three or more strongly related
-yes/no columns can reach \code{high} with no row copied. In collaborate mode
+\code{allow_high = TRUE} to the writer. The chance share of \code{whole_row} and
+\code{same_row_joint} ignores the relation between columns, so three or more
+strongly related yes/no columns can reach \code{high} with no row copied; six
+often do. Use the default mode for such a table, or review the clone as
+above. In collaborate mode
 these verdicts raise \code{masque_high_leakage} and block package-managed
 writers; in local mode they are reported in the notes and graded \code{low}.
 \item Ignore column retained in local -> \code{low} (informational).
@@ -138,7 +137,8 @@ a note saying the clone does not keep that grain. With fewer than five units
 and the action \code{scramble}, the few real values can be read from the clone, and
 the column is graded \code{medium} in collaborate. So is a scrambled column
 of decimal numbers that is constant within a design unit and has fewer than
-five different values.
+five different values. A few whole numbers over five or more units show as
+clearly and are graded \code{low}, because codes and scores repeat by nature.
 
 The grade of a re-simulated number compares rows. A shift on a design level
 of three or four rows, with within-level noise as large as the signal, can

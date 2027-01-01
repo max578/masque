@@ -552,8 +552,12 @@ values are drawn from the real unit values. In collaborate mode they are
 jittered, and a grain with fewer than five units is synthesised row by
 row instead, with a `masque_grain_small_units` warning. The clone then does not
 keep that grain. It still shows the few real values: the rainfall of four sites
-can be read from a collaborate clone. So can three rainfalls shared by six
-sites. `audit_mask()` grades such a column medium. Give it the action `noise` or `drop` to hide the values. `grain = FALSE`
+can be read from a collaborate clone, and `audit_mask()` grades the column
+medium. Three rainfalls shared by six sites can be read too. They are graded
+medium when recorded with decimals. In whole millimetres they are graded low,
+because whole numbers such as codes and scores repeat by nature, so look for
+such a column yourself. Give it the action `noise` or `drop` to hide the values.
+`grain = FALSE`
 synthesises every column row by row.
 
 ### Time-to-event outcomes
@@ -688,7 +692,8 @@ it when you use those.
 A label also counts as a one-row label when all its rows are one real row listed
 again, as in a table that holds every person twice. The audit sees this only
 where another covariate or outcome tells that row apart. It misses repeated
-visits that show only a town and a sex, so remove repeated rows first.
+visits that show only a town and a sex, and visits that differ in any column,
+such as a visit number or a new weight. Keep one row per person first.
 
 Each column is also graded on how far its row-by-row match with the
 original exceeds what chance gives.
@@ -708,6 +713,13 @@ rows and a correlation of 0.90. About half of such clones were refused in our
 simulations, and all of them at 0.97. Give one of the two columns the action
 `noise`, or use the default mode. A data owner who has reviewed the clone can
 pass `allow_high = TRUE`.
+
+Several strongly related yes/no columns, such as six symptoms of one illness, are
+often refused as well: 18 of 20 clones in our simulations at 200 rows and a
+latent correlation of 0.80, and none at 0.50. Few different rows are possible in
+such a table, so a fresh sample would repeat most of them too, and the audit
+cannot tell the two apart. Use the default mode, or review the clone and pass
+`allow_high = TRUE`.
 
 The whole-row check reads the design columns too. In a table with many sites, a
 real set of three yields that lands on another site does not count, so such a

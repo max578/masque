@@ -78,8 +78,9 @@ clone made with 0.18.0 or earlier, make a new one.
   columns the action `noise`, use the default mode, or pass `allow_high = TRUE`
   after your own review. Do not search for a seed that passes. Real rows that
   land on another site do not count, so with many sites a clone can still pass.
-  The check stops at medium for six related yes/no columns, where few different
-  rows are possible, but the same-row check can still refuse three or more.
+  A table of several strongly related yes/no columns is often refused as well,
+  although a fresh sample would repeat most of its rows too. Use the default mode
+  for it, or `allow_high = TRUE` after your own review.
 * An ordered factor is unordered in a default clone, as it already was after
   `apply_recipe()`, so a model has the same terms on both tables. Its codes are
   given out at random, so their order meant nothing. Comparisons such as
@@ -120,8 +121,8 @@ clone made with 0.18.0 or earlier, make a new one.
   a site, such as rainfall, was protected in a collaborate clone of fewer than
   five sites. The clone shows such values. The warning and the help now say so,
   also for fewer than five different decimal numbers over more sites, and
-  `audit_mask()` grades the column medium. The action `noise` or `drop` hides
-  them.
+  `audit_mask()` grades the column medium. Whole numbers over five or more sites
+  show as clearly, without a warning. The action `noise` or `drop` hides them.
 * `audit_mask()` grades free text with the action `scramble` as medium, as it
   does kept text, because every real string is in the clone. It was graded low.
 * `write_set(overwrite = TRUE)` names the CSV files in the folder that the set
@@ -141,7 +142,8 @@ clone made with 0.18.0 or earlier, make a new one.
 * `audit_mask()` grades a label as high when all its rows are one real row listed
   again, as when every person is in the table twice. It was graded low. The
   check needs another covariate or outcome that tells the row apart, so it
-  misses repeated visits that show only a town and a sex. A trial with identical
+  misses repeated visits that show only a town and a sex. It also misses rows
+  that differ in any column, such as a visit number. A trial with identical
   replicates can be refused when a measurement holds one value per variety. Give
   the label column the action `noise`, or use the default mode.
 * `audit_mask()` counts the plots of each block when blocks are numbered within

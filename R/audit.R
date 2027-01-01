@@ -75,7 +75,8 @@
 #'     row listed again: they are equal on every column of the clone, and their
 #'     other covariates and outcomes occur with no other level. Repeated rows
 #'     are missed where those columns do not tell the row apart, as when
-#'     every visit of a patient shows only a town and a sex.
+#'     every visit of a patient shows only a town and a sex, and where any
+#'     column differs between the rows, such as a visit number.
 #'   \item Covariate or outcome linked across the tables of a set, which
 #'     [mask_set()] does when `links` names it -> `medium`.
 #'   \item Outcome with exact-match-pct > 1\% in collaborate -> `medium`.
@@ -91,17 +92,15 @@
 #'   \item Joint match excess of at least 20 points and four permutation
 #'     standard deviations -> `high` (5 points -> `medium`); rare-cross
 #'     excess of at least 3 cells and four standard deviations -> `high`
-#'     (1 cell and three -> `medium`). A `whole_row` excess stops at `medium`
-#'     where few different rows are possible, as with six related yes/no
-#'     columns, and the notes say so. The test: columns drawn one by one from
-#'     the original already give a real row at least half the time, not counting
-#'     a value that only one different real row holds. Two closely related
+#'     (1 cell and three -> `medium`). Two closely related
 #'     measurements recorded to one decimal often reach `high`, because the
 #'     clone repeats more real rows than a fresh sample would: give one the
 #'     action `noise`, use the default mode, or review the clone and pass
-#'     `allow_high = TRUE` to the writer. The chance share of `same_row_joint`
-#'     ignores the relation between columns, so three or more strongly related
-#'     yes/no columns can reach `high` with no row copied. In collaborate mode
+#'     `allow_high = TRUE` to the writer. The chance share of `whole_row` and
+#'     `same_row_joint` ignores the relation between columns, so three or more
+#'     strongly related yes/no columns can reach `high` with no row copied; six
+#'     often do. Use the default mode for such a table, or review the clone as
+#'     above. In collaborate mode
 #'     these verdicts raise `masque_high_leakage` and block package-managed
 #'     writers; in local mode they are reported in the notes and graded `low`.
 #'   \item Ignore column retained in local -> `low` (informational).
@@ -113,7 +112,8 @@
 #' and the action `scramble`, the few real values can be read from the clone, and
 #' the column is graded `medium` in collaborate. So is a scrambled column
 #' of decimal numbers that is constant within a design unit and has fewer than
-#' five different values.
+#' five different values. A few whole numbers over five or more units show as
+#' clearly and are graded `low`, because codes and scores repeat by nature.
 #'
 #' The grade of a re-simulated number compares rows. A shift on a design level
 #' of three or four rows, with within-level noise as large as the signal, can
