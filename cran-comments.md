@@ -20,6 +20,9 @@ licence are unchanged.
 
 * Local: macOS (Apple Silicon), R 4.6.1, S7 1.0.0.
 
+To keep the check short, the regression tests (`test-fix*`) run only where
+`NOT_CRAN` is set. They pass locally.
+
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
