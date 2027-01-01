@@ -324,10 +324,11 @@ too. In both, a HIGH finding is
 raised as a classed warning (\code{masque_high_leakage}) and blocks the
 package-managed writers (\code{\link[=masque]{masque()}}'s \code{out}, \code{\link[=write_set]{write_set()}}) until it
 is resolved or explicitly overridden. A scrambled number is a real value
-of its column, or close to one, and columns keep their relations. In both
-modes a clone that holds one raises \code{masque_real_values}, because closely
-related columns can show values that belong together in a real row, and the
-audit does not check that. Which columns are aliased,
+of its column, or close to one, and columns keep their relations. A scrambled
+date is a real one, on another row. In both modes a clone that holds such
+numbers or dates raises \code{masque_real_values}. Closely related columns can show
+values that belong together in a real row, and the audit does not check
+that. Which columns are aliased,
 kept, or dropped is decided by the \code{action} column of \code{roles} -
 \code{\link[=propose_roles]{propose_roles()}} resolves mode-appropriate defaults, so the table
 you reviewed is the plan that runs.

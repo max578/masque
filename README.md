@@ -21,8 +21,8 @@ an eleven-point summary: its 1st percentile, deciles and 99th percentile.
 The experimental design and the pattern of
 missing values are kept exactly, and category labels are replaced by codes.
 When the code needs correlations between columns, use
-`mode = "collaborate"`, or `mode = "local"` if the copy will not leave the
-data owner. Treatment effects can also be mimicked by setting
+`mode = "collaborate"` for a partner you trust with real values, or
+`mode = "local"` if the copy will not leave the data owner. Treatment effects can also be mimicked by setting
 `conditional = TRUE`. Each step discloses more about the real data, and
 masque gives no formal privacy guarantee.
 
@@ -165,9 +165,10 @@ before using it.
   - `collaborate` keeps the correlations, replaces treatment and category
     labels with codes (numeric treatment levels included), adds small
     random noise within each value's measurement resolution, and runs the
-    leakage audit. Its numbers are real values or close to them, and closely
-    related columns can show pairs that belong to one real row, which the
-    audit does not check. Use the default mode for a clone you will share.
+    leakage audit. Its numbers are real values or close to them, and its
+    dates are real ones in a new order. Closely related columns can show pairs
+    that belong to one real row, which the audit does not check. Use the
+    default mode for a clone you will share.
 - In the null and collaborate modes, columns that look like identifiers or
   free text are dropped. They are found by name (such as `id`, `email` or
   `farmer`) or by mostly distinct character values, so a numeric identifier

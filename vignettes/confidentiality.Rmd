@@ -82,8 +82,8 @@ If a pipeline needs those relationships, choose a mode that keeps them.
 `mode = "local"` is for the data owner's own development and keeps labels
 as they are. `mode = "collaborate"` keeps the same structure for a clone
 shared with a partner you trust, with labels aliased, numerics jittered and the
-audit run at mask time. Its numbers are real values or close to them, as a
-warning says:
+audit run at mask time. Its numbers are real values or close to them, and its dates
+are real ones in a new order, as a warning says:
 
 | Knob | `mode = "null"` (default) | `mode = "local"` | `mode = "collaborate"` |
 |---|---|---|---|
@@ -713,7 +713,7 @@ and age. In the collaborate clones, 98 per cent of the ill people carried the
 marker value of a real ill person, and every clone was graded low. The check also
 misses whole rows where nearly everyone has the same answer. A
 `masque_real_values` warning therefore names the re-simulated numbers of every
-collaborate clone. Use the default mode for a clone you will share, unless the
+collaborate clone. It also names the dates, which are real ones in a new order. Use the default mode for a clone you will share, unless the
 data owner has judged that such pairs disclose nothing.
 
 Two closely related measurements recorded to one decimal, with values only a few

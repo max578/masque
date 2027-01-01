@@ -21,9 +21,10 @@ made with 0.18.0 or earlier, make a new one.
   categorical covariates in null and collaborate mode. Name other keys in
   `links`. It drops a shared column that you drop or whose name suggests
   personal data, unless `links` names it.
-* A new `masque_real_values` warning names the scrambled numbers of a
-  collaborate clone, or of a default clone where you set that action. They are
-  real values or close to them. Where columns are closely related, such as a
+* A new `masque_real_values` warning names the scrambled numbers and dates
+  of a collaborate clone, or of a default clone where you set that action. The
+  numbers are real values or close to them, and the dates are real ones in a new
+  order. Where columns are closely related, such as a
   disease and the marker that decides it, many pairs in the clone belong to one
   real person, and `audit_mask()` does not check this. Use the default mode for
   a clone you will share.
@@ -35,7 +36,8 @@ made with 0.18.0 or earlier, make a new one.
   action `noise` or the default mode, or pass `allow_high = TRUE` after your own
   review.
 * These calls now stop: a name in `alias_names` or `links` that does not exist
-  or cannot be linked, coordinates that are not degrees, an `on_land` value that
+  or cannot be linked, coordinates that are not degrees, an infinite event
+  time or status, an `on_land` value that
   is not `TRUE`, `FALSE` or a function, an unknown key in `coords`, and a
   scrambled column with one to four observed values in null and collaborate
   mode.
@@ -55,8 +57,8 @@ made with 0.18.0 or earlier, make a new one.
   with fewer than three observed values, or of a treatment level with one.
 * The clone shows a value shared by all rows of a site, such as rainfall, when
   there are few sites or few values. The warning and `audit_mask()` now say so.
-  Whole numbers over five or more sites show almost exactly, without a warning.
-  The action `noise` or `drop` hides them.
+  Whole numbers over five or more sites show almost exactly, without this
+  warning. The action `noise` or `drop` hides them.
 * New warnings name tables that are not linked, one position in several `by`
   groups, old files left by `write_set()`, and tables unknown to `unmask()`.
 

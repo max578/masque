@@ -122,8 +122,9 @@ default is `"null"`, described above. Two other modes keep more:
   column's distribution and the correlations between numeric columns.
   A local clone must not leave the data owner's machine.
 * `"collaborate"` is for a clone shared with a partner you trust. Its numbers are
-  real values or close to them, and closely related columns can show pairs that
-  belong to one real row, as a warning says. It simulates
+  real values or close to them, and its dates are real ones in a new order, as a
+  warning says. Closely related columns can show pairs that belong to one real
+  row. It simulates
   numerics as `"local"` does and jitters them, replaces treatment and
   categorical covariate labels with codes (design labels stay, apart from
   those of a site, a trial or a detected environment), drops identifiers and free text, and runs the

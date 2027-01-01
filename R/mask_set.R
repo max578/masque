@@ -300,7 +300,7 @@ mask_set <- function(input,
   table_seeds <- .table_seeds(seed, table_names)
   names(table_seeds) <- table_names
 
-  shown <- character()
+  shown <- list(numbers = list(), dates = list())
   for (nm in table_names) {
     aln <- .table_alias_names(
       alias_names, names(tables[[nm]]), linked_cols,
@@ -324,11 +324,11 @@ mask_set <- function(input,
       "masque_all_keep", "masque_roles_mode_mismatch", "masque_real_values"
     ))
     cols <- .real_value_cols(
-      roles[[nm]], mode, names(shared_by_table[[nm]])
+      roles[[nm]], tables[[nm]], mode, names(shared_by_table[[nm]]),
+      name_map = cleaning[[nm]]$name_map
     )
-    if (length(cols)) {
-      shown <- c(shown, sprintf("%s (%s)", nm, paste(cols, collapse = ", ")))
-    }
+    shown$numbers[[nm]] <- cols$numbers
+    shown$dates[[nm]] <- cols$dates
     synth_tables[[nm]] <- synthetic(m)
     recipes[[nm]] <- .record_links_retained(
       recipe(m), names(shared_by_table[[nm]])
@@ -337,9 +337,10 @@ mask_set <- function(input,
   }
 
   # One warning for the set.
-  if (length(shown)) {
+  if (any(lengths(unlist(shown, recursive = FALSE)))) {
     warning(warningCondition(
-      .real_values_line(shown), class = "masque_real_values"
+      .real_values_line(shown$numbers, shown$dates, mode),
+      class = "masque_real_values"
     ))
   }
 

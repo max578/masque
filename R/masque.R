@@ -492,7 +492,7 @@ masque <- function(input,
     cli::cli_alert_danger(
       "BLOCKED: unresolved HIGH leakage on {flagged}."
     )
-    cli::cli_alert_info(.high_remedy(S7::S7_inherits(m, masque_set)))
+    cli::cli_alert_info(.high_remedy(m))
     return(invisible(m))
   }
 

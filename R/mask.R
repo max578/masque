@@ -26,10 +26,11 @@
 #' raised as a classed warning (`masque_high_leakage`) and blocks the
 #' package-managed writers ([masque()]'s `out`, [write_set()]) until it
 #' is resolved or explicitly overridden. A scrambled number is a real value
-#' of its column, or close to one, and columns keep their relations. In both
-#' modes a clone that holds one raises `masque_real_values`, because closely
-#' related columns can show values that belong together in a real row, and the
-#' audit does not check that. Which columns are aliased,
+#' of its column, or close to one, and columns keep their relations. A scrambled
+#' date is a real one, on another row. In both modes a clone that holds such
+#' numbers or dates raises `masque_real_values`. Closely related columns can show
+#' values that belong together in a real row, and the audit does not check
+#' that. Which columns are aliased,
 #' kept, or dropped is decided by the `action` column of `roles` -
 #' [propose_roles()] resolves mode-appropriate defaults, so the table
 #' you reviewed is the plan that runs.
@@ -786,11 +787,20 @@ mask <- function(df,
     }
   }
 
-  shown <- .real_value_cols(roles, mode, coord_cols)
-  if (length(shown)) {
-    msg <- .real_values_line(shown)
-    warning(warningCondition(msg, class = "masque_real_values"))
-    warnings_acc <- c(warnings_acc, msg)
+  shown <- .real_value_cols(
+    roles, df, mode,
+    moved = c(coord_cols, names(.shared_maps)),
+    status = unlist(lapply(event_specs, `[[`, "status")), name_map = name_map
+  )
+  if (any(lengths(shown))) {
+    warning(warningCondition(
+      .real_values_line(shown$numbers, shown$dates, mode),
+      class = "masque_real_values"
+    ))
+    warnings_acc <- c(
+      warnings_acc,
+      .real_values_line(shown$numbers, shown$dates, mode, full = TRUE)
+    )
   }
 
   # Alias column names after the audit, which reads the real names.
@@ -1196,32 +1206,93 @@ mask <- function(df,
 # .conditioning_ladder().
 .MIN_STRATUM <- 5L
 
-# Internal: below .MIN_STRATUM rows a re-simulated column is the original
-# resampled, and a noise column's summary is close to the values themselves. A
-# scrambled column with that few observed values is the same in a longer table.
-# Columns whose re-simulated numbers are real values, or close to them, in a
-# clone that may be shared.
-.real_value_cols <- function(roles, mode, moved = character()) {
+# The columns of a clone that may be shared whose numbers are real values, or
+# close to them, and whose dates are real ones in a new order, under the owner's
+# own names. Event times count. A status code follows the declared events under
+# either action, so it does not.
+.real_value_cols <- function(roles, df, mode, moved = character(),
+                             status = character(), name_map = NULL) {
   if (!.shareable_mode(mode)) {
-    return(character())
+    return(list(numbers = character(), dates = character()))
   }
-  setdiff(roles$col[roles$action == "scramble" &
-    roles$role %in% c("covariate", "outcome") &
-    roles$kind %in% .numeric_kinds()], moved)
+  open <- roles$action == "scramble" &
+    roles$role %in% c("covariate", "outcome", "date") &
+    !roles$col %in% c(moved, status)
+  pick <- function(kinds) {
+    cols <- roles$col[open & roles$kind %in% kinds]
+    cols <- cols[!vapply(cols, function(cl) all(is.na(df[[cl]])), NA)]
+    hit <- match(cols, name_map)
+    ifelse(is.na(hit), cols, names(name_map)[hit])
+  }
+  list(numbers = pick(.numeric_kinds()), dates = pick(.date_kinds()))
 }
 
-.real_values_line <- function(where) {
-  sprintf(
-    paste0(
-      "The clone holds real values, or numbers close to them, of: %s. Where ",
-      "columns are closely related, values that belong together in a real row ",
-      "can stay together, and audit_mask() does not check this. For a clone ",
-      "you will share, use the default mode or the action \"noise\"."
-    ),
-    paste(where, collapse = ", ")
+# `numbers` and `dates` hold column names or, for a set, one vector of them per
+# table. R prints 1000 bytes of a warning, so the advice comes first and long
+# lists are cut; `full = TRUE` names every column, for the recipe.
+.real_values_line <- function(numbers, dates, mode, full = FALSE) {
+  numbers <- .name_columns(numbers, full)
+  dates <- .name_columns(dates, full)
+  paste0(
+    if (identical(mode, "null")) {
+      "For a clone you will share, give these columns the action \"noise\"."
+    } else {
+      paste0(
+        "For a clone you will share, use the default mode, with no action ",
+        "\"scramble\" set by hand, or the action \"noise\" for these columns."
+      )
+    },
+    if (length(numbers)) {
+      paste0(
+        " Each number is a real value or close to one: ", numbers, ". Where ",
+        "columns are closely related, values that belong together in a real row ",
+        "can stay together, and audit_mask() does not check this."
+      )
+    },
+    if (length(dates)) {
+      paste0(" Each date is a real one, in a new order: ", dates, ".")
+    },
+    if (isTRUE(attr(numbers, "cut")) || isTRUE(attr(dates, "cut"))) {
+      " The warnings on the recipe name every column."
+    }
   )
 }
 
+.name_columns <- function(cols, full, max_bytes = 180L) {
+  cols <- cols[lengths(cols) > 0L]
+  if (!length(cols)) {
+    return(NULL)
+  }
+  entries <- cols
+  if (is.list(cols)) {
+    entries <- sprintf(
+      "%s (%s)", names(cols), vapply(cols, paste, "", collapse = ", ")
+    )
+  }
+  text <- paste(entries, collapse = ", ")
+  if (full || nchar(text, "bytes") <= max_bytes) {
+    return(text)
+  }
+  if (is.list(cols)) {
+    entries <- sprintf(
+      "%s (%d %s)", names(cols), lengths(cols),
+      ifelse(lengths(cols) == 1L, "column", "columns")
+    )
+  }
+  # 40 characters are at most 160 bytes.
+  long <- nchar(entries) > 40L
+  entries[long] <- paste0(substr(entries[long], 1L, 37L), "...")
+  n <- max(1L, sum(cumsum(nchar(entries, "bytes") + 2L) <= max_bytes))
+  text <- paste(entries[seq_len(n)], collapse = ", ")
+  if (n < length(entries)) {
+    text <- paste0(text, " and ", length(entries) - n, " more")
+  }
+  structure(text, cut = TRUE)
+}
+
+# Below .MIN_STRATUM rows a re-simulated column is the original resampled, and a
+# noise column's summary is close to the values themselves. A scrambled column
+# with that few observed values is the same in a longer table.
 # Null and collaborate refuse, local warns; returns the recipe line.
 .check_row_floor <- function(df, roles, mode, events = list()) {
   n <- nrow(df)

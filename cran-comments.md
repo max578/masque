@@ -6,7 +6,9 @@ which a copy could show more of the original data than the documentation says,
 with no warning: real follow-up times in a default copy, real place names in a
 copy meant to be shared, and the index of a `data.table`, which gives the
 original row order. It also found wrong results, such as merged identifiers of
-16 digits. These are corrected here. We submit within two months of 0.18.0
+16 digits. These are corrected here. A copy made for a trusted partner still
+reuses measured values by design. A new warning, `masque_real_values`, now names
+those columns and the remedy. We submit within two months of 0.18.0
 because users of 0.18.0 may be sharing such copies.
 
 `NEWS.md` lists the changes, breaking changes first. Some calls now stop, and
