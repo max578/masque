@@ -90,11 +90,10 @@
 #'   \item Content column whose `excess_pct` is at least 10 points and four
 #'     binomial standard deviations in collaborate -> `medium`.
 #'   \item Joint match excess of at least 20 points and four permutation
-#'     standard deviations -> `high` (5 points -> `medium`). `whole_row` is
-#'     also `high` when the real rows cover at least half of the room between
-#'     chance and 100 per cent, with an excess of at least two rows and four standard
-#'     deviations: where yes is rare, chance alone finds most rows. A yes/no
-#'     column with a single yes cannot be judged, so look at that row yourself.
+#'     standard deviations -> `high` (5 points -> `medium`). `whole_row`
+#'     compares whole rows. It misses pairs and other parts of a real row, and
+#'     whole rows where one value is very common, as with a rare yes. [mask()]
+#'     warns with `masque_real_values` when a clone can hold them.
 #'     Rare-cross excess of at least 3 cells and four standard deviations -> `high`
 #'     (1 cell and three -> `medium`). Two closely related
 #'     measurements recorded to one decimal often reach `high`, because the

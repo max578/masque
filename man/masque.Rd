@@ -41,7 +41,7 @@ an \code{.xlsx} workbook. When \code{NULL} (default) nothing is written.}
 \code{"null"} keeps the design and the missing-value pattern, codes the labels
 and draws every outcome and covariate independently. \code{"local"} makes an
 owner-only development copy that keeps structure (real labels may
-remain); \code{"collaborate"} keeps structure in a copy meant to be shared,
+remain); \code{"collaborate"} keeps structure in a copy for a trusted partner,
 with labels aliased, numbers jittered, free text dropped and the
 leakage audit run. When omitted and \code{roles}
 are supplied, the mode the roles were proposed for is used, exactly as

@@ -81,8 +81,9 @@ or fill such a column before masking.
 If a pipeline needs those relationships, choose a mode that keeps them.
 `mode = "local"` is for the data owner's own development and keeps labels
 as they are. `mode = "collaborate"` keeps the same structure for a clone
-shared with someone else, with labels aliased, numerics jittered and the
-audit run at mask time:
+shared with a partner you trust, with labels aliased, numerics jittered and the
+audit run at mask time. Its numbers are real values or close to them, as a
+warning says:
 
 | Knob | `mode = "null"` (default) | `mode = "local"` | `mode = "collaborate"` |
 |---|---|---|---|
@@ -702,11 +703,18 @@ re-simulated column equals the original, clone rows found anywhere in the
 original, and rare combinations of retained values. A
 HIGH table-level finding blocks the writers as a column finding does. Two
 kinds of table give a collaborate clone made largely of real rows, which is
-refused: numeric columns computed from one another, such as one yield in three
+refused when those are its only columns: numeric columns computed from one another, such as one yield in three
 units, and a yes/no column beside a precise measurement that it largely
-decides, however rare yes is. A yes/no column with a single yes cannot be judged,
-so look at that row yourself. Keep only one of such columns, or use the default
-mode.
+decides. Keep only one of such columns, or use the default mode.
+
+The check compares whole rows, so it misses real pairs in a table with more
+columns. We simulated 200 people with a disease decided by a marker, and added sex
+and age. In the collaborate clones, 98 per cent of the ill people carried the
+marker value of a real ill person, and every clone was graded low. The check also
+misses whole rows where nearly everyone has the same answer. A
+`masque_real_values` warning therefore names the re-simulated numbers of every
+collaborate clone. Use the default mode for a clone you will share, unless the
+data owner has judged that such pairs disclose nothing.
 
 Two closely related measurements recorded to one decimal, with values only a few
 units apart, such as soil pH and conductivity, are often refused too. The clone
@@ -719,9 +727,8 @@ pass `allow_high = TRUE`.
 
 Several related yes/no columns stored as 0/1, such as six symptoms of one illness,
 are often refused as well. In our simulations of 200 people and a latent
-correlation of 0.80, nearly all clones were refused when half the answers were
-yes and about half of them when one in ten was. At a correlation of 0.50 it was
-three in ten and almost none. Rating scores stored as numbers behave alike. Few different rows are possible in
+correlation of 0.80, about 40 to 70 per cent of the clones were refused, depending on how common yes
+was, and none at a correlation of 0.50. Rating scores stored as numbers behave alike. Few different rows are possible in
 such a table, so a fresh sample would repeat most of them too, and the audit
 cannot tell the two apart. Use the default mode, or review the clone and pass
 `allow_high = TRUE`.

@@ -25,7 +25,11 @@
 #' too. In both, a HIGH finding is
 #' raised as a classed warning (`masque_high_leakage`) and blocks the
 #' package-managed writers ([masque()]'s `out`, [write_set()]) until it
-#' is resolved or explicitly overridden. Which columns are aliased,
+#' is resolved or explicitly overridden. A scrambled number is a real value
+#' of its column, or close to one, and columns keep their relations. In both
+#' modes a clone that holds one raises `masque_real_values`, because closely
+#' related columns can show values that belong together in a real row, and the
+#' audit does not check that. Which columns are aliased,
 #' kept, or dropped is decided by the `action` column of `roles` -
 #' [propose_roles()] resolves mode-appropriate defaults, so the table
 #' you reviewed is the plan that runs.
@@ -782,6 +786,13 @@ mask <- function(df,
     }
   }
 
+  shown <- .real_value_cols(roles, mode, coord_cols)
+  if (length(shown)) {
+    msg <- .real_values_line(shown)
+    warning(warningCondition(msg, class = "masque_real_values"))
+    warnings_acc <- c(warnings_acc, msg)
+  }
+
   # Alias column names after the audit, which reads the real names.
   if (!is.null(column_name_map)) {
     nm <- names(synth)
@@ -1188,6 +1199,29 @@ mask <- function(df,
 # Internal: below .MIN_STRATUM rows a re-simulated column is the original
 # resampled, and a noise column's summary is close to the values themselves. A
 # scrambled column with that few observed values is the same in a longer table.
+# Columns whose re-simulated numbers are real values, or close to them, in a
+# clone that may be shared.
+.real_value_cols <- function(roles, mode, moved = character()) {
+  if (!.shareable_mode(mode)) {
+    return(character())
+  }
+  setdiff(roles$col[roles$action == "scramble" &
+    roles$role %in% c("covariate", "outcome") &
+    roles$kind %in% .numeric_kinds()], moved)
+}
+
+.real_values_line <- function(where) {
+  sprintf(
+    paste0(
+      "The clone holds real values, or numbers close to them, of: %s. Where ",
+      "columns are closely related, values that belong together in a real row ",
+      "can stay together, and audit_mask() does not check this. For a clone ",
+      "you will share, use the default mode or the action \"noise\"."
+    ),
+    paste(where, collapse = ", ")
+  )
+}
+
 # Null and collaborate refuse, local warns; returns the recipe line.
 .check_row_floor <- function(df, roles, mode, events = list()) {
   n <- nrow(df)

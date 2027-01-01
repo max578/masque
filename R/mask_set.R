@@ -300,6 +300,7 @@ mask_set <- function(input,
   table_seeds <- .table_seeds(seed, table_names)
   names(table_seeds) <- table_names
 
+  shown <- character()
   for (nm in table_names) {
     aln <- .table_alias_names(
       alias_names, names(tables[[nm]]), linked_cols,
@@ -319,12 +320,27 @@ mask_set <- function(input,
       noise = noise,
       .shared_maps = shared_by_table[[nm]],
       .cleaning = cleaning[[nm]]
-    ), classes = c("masque_all_keep", "masque_roles_mode_mismatch"))
+    ), classes = c(
+      "masque_all_keep", "masque_roles_mode_mismatch", "masque_real_values"
+    ))
+    cols <- .real_value_cols(
+      roles[[nm]], mode, names(shared_by_table[[nm]])
+    )
+    if (length(cols)) {
+      shown <- c(shown, sprintf("%s (%s)", nm, paste(cols, collapse = ", ")))
+    }
     synth_tables[[nm]] <- synthetic(m)
     recipes[[nm]] <- .record_links_retained(
       recipe(m), names(shared_by_table[[nm]])
     )
     audits[[nm]] <- m@audit
+  }
+
+  # One warning for the set.
+  if (length(shown)) {
+    warning(warningCondition(
+      .real_values_line(shown), class = "masque_real_values"
+    ))
   }
 
   link_record <- lapply(link_groups, function(g) {

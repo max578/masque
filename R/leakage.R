@@ -218,8 +218,6 @@
   row_cell_small = 10L,
   joint_medium = list(excess = 5, z = 4),
   joint_high = list(excess = 20, z = 4),
-  # Share of the room between chance and 100 per cent that real rows fill.
-  whole_row_room = list(share = 0.5, z = 4),
   rare_medium = list(excess = 1, z = 3),
   rare_high = list(excess = 3, z = 4)
 )
@@ -233,17 +231,6 @@
 .excess_clears <- function(excess, sd, rule) {
   isTRUE(is.finite(excess) && excess >= rule$excess &&
     excess >= rule$z * sd)
-}
-
-# TRUE when the real rows of a clone of `n` rows fill at least half of the room
-# above chance. Where one value is common, as with a rare yes, most rows are
-# found by chance and no clone can exceed it by many points. The spread is taken
-# as at least half a row, so an excess below two rows never counts.
-.fills_room <- function(observed, baseline, sd, n) {
-  rule <- .AUDIT_THRESHOLDS$whole_row_room
-  excess <- observed - baseline
-  isTRUE(excess >= rule$share * (100 - baseline) &&
-    excess >= rule$z * max(sd, 50 / n))
 }
 
 # The columns a clone's numbers were conditioned or shifted on, sorted into
@@ -502,9 +489,6 @@
         codes$orig, codes$clone, content_cols, groups, fixed_cols
       )
     )
-    fills_room <- .fills_room(
-      st$observed[2L], st$baseline[2L], st$sd[2L], n
-    )
     # One row is the smallest step a share can take.
     st$sd <- pmax(st$sd, 100 / n)
     labels <- c(same_row_joint = "same-row joint match",
@@ -516,8 +500,7 @@
         observed = st$observed[k], baseline = st$baseline[k],
         sd = st$sd[k], label = labels[[k]], unit = "%",
         high = .AUDIT_THRESHOLDS$joint_high,
-        medium = .AUDIT_THRESHOLDS$joint_medium, collab = collab,
-        fills_room = k == 2L && fills_room
+        medium = .AUDIT_THRESHOLDS$joint_medium, collab = collab
       )
     }
   }
@@ -579,9 +562,9 @@
 # One graded table-level row. Local mode reports the verdict in the notes but
 # grades it low.
 .joint_row <- function(check, cols, observed, baseline, sd, label, unit,
-                       high, medium, collab, fills_room = FALSE) {
+                       high, medium, collab) {
   excess <- observed - baseline
-  verdict <- if (fills_room || .excess_clears(excess, sd, high)) {
+  verdict <- if (.excess_clears(excess, sd, high)) {
     "high"
   } else if (.excess_clears(excess, sd, medium)) {
     "medium"

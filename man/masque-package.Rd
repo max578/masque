@@ -16,7 +16,7 @@ the design and the treatments, are replaced by codes. Columns that look
 like identifiers or free text are left out. More of the real structure can
 be kept on request, at the cost of disclosing more about the real data.
 With \code{mode = "local"} (for the data owner's own use) or
-\code{mode = "collaborate"} (for sharing), numeric columns are simulated from a
+\code{mode = "collaborate"} (for a trusted partner), numeric columns are simulated from a
 Gaussian copula, which approximately preserves each column's distribution
 and the correlations between them. In those modes, treatment effects can
 also be mimicked by setting \code{conditional = TRUE} in \code{\link[=mask]{mask()}}. A folder of

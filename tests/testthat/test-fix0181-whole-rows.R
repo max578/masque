@@ -130,57 +130,6 @@ test_that("a yes/no column beside a precise measurement is HIGH", {
   expect_identical(z$grade, "high")
 })
 
-# `yes` of `n` people, those with the highest marker, have the disease. With
-# `decided = FALSE` the same yes cells are spread over the people at random.
-rare_yes <- function(n, yes, seed, decided = TRUE) {
-  withr::with_seed(seed, {
-    marker <- round(stats::rnorm(n, 50, 10), 2)
-    ill <- as.integer(rank(-marker, ties.method = "first") <= yes)
-    data.frame(ill = if (decided) ill else sample(ill), marker = marker)
-  })
-}
-
-test_that("a rare yes that a measurement decides is HIGH and not written", {
-  for (yes in c(30L, 15L, 6L, 3L, 2L)) {
-    for (seed in 1:3) {
-      d <- rare_yes(300L, yes, seed)
-      z <- whole_row(d)
-      clone <- synthetic(z$m)
-      ill <- clone[clone$ill == 1, ]
-      expect_gt(real_rows(ill, d, c(ill = 0, marker = 2)), 60)
-      expect_identical(z$grade, "high")
-      expect_true("masque_high_leakage" %in% z$warnings)
-      expect_error(
-        suppressMessages(handover(z$m, withr::local_tempfile())),
-        "whole-row match"
-      )
-    }
-  }
-  expect_match(whole_row(rare_yes(300L, 15L, 1L), "local")$notes,
-               "HIGH when shared")
-})
-
-test_that("a shuffled copy is HIGH however rare yes is, from two yes rows", {
-  copy_grade <- function(yes) {
-    d <- rare_yes(300L, yes, 1L, decided = FALSE)
-    copy <- S7::set_props(whole_row(d)$m, synthetic = d[300:1, ])
-    j <- caught(attr(audit_mask(copy, original = d, print = FALSE), "joint"))
-    j$value$leakage_class[j$value$check == "whole_row"]
-  }
-  for (yes in c(30L, 15L, 6L, 3L, 2L)) expect_identical(copy_grade(yes), "high")
-  # One yes row lands on its real row too often by chance to be judged.
-  expect_identical(copy_grade(1L), "low")
-})
-
-test_that("a rare yes unrelated to the measurement stays low", {
-  for (yes in c(30L, 15L, 6L)) {
-    for (seed in 1:3) {
-      z <- whole_row(rare_yes(300L, yes, seed, decided = FALSE))
-      expect_identical(z$grade, "low")
-    }
-  }
-})
-
 test_that("two or three yes/no columns whose every row is possible stay low", {
   for (k in 2:3) {
     expect_identical(whole_row(six_flags()[seq_len(k)])$grade, "low")

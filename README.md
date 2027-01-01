@@ -165,7 +165,9 @@ before using it.
   - `collaborate` keeps the correlations, replaces treatment and category
     labels with codes (numeric treatment levels included), adds small
     random noise within each value's measurement resolution, and runs the
-    leakage audit.
+    leakage audit. Its numbers are real values or close to them, and closely
+    related columns can show pairs that belong to one real row, which the
+    audit does not check. Use the default mode for a clone you will share.
 - In the null and collaborate modes, columns that look like identifiers or
   free text are dropped. They are found by name (such as `id`, `email` or
   `farmer`) or by mostly distinct character values, so a numeric identifier

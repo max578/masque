@@ -1,232 +1,91 @@
 # masque 0.18.1
 
 This release fixes bugs that could leave more of the original data in a clone
-than documented, or give a wrong result without a warning. If you shared a
-clone made with 0.18.0 or earlier, make a new one.
+than documented, or give a wrong result without a warning. If you shared a clone
+made with 0.18.0 or earlier, make a new one.
 
 ## Breaking changes
 
-* Collaborate mode hides the real names of places. Text labels in a column named
-  as a site, trial or environment are coded in place. `site` and `trial` could
-  keep their real names with no warning. Use the action `keep` to show them.
-  Another place column, such as `farm` or `region`, that detection is unsure of
-  is coded as an ordinary column, with its rows shuffled. A
-  `masque_detected_role_not_applied` warning gives the call that keeps the
-  layout: `set_role(roles, "farm", role = "design", action = "alias")`.
-* In null and collaborate mode you now confirm a treatment, or a design column
-  that would be kept, when only `detect_design()` suggests it. The same warning
-  gives the `set_role()` call, for a set the calls of every table. A genotype
-  column called `gen` needs that call. Columns with a design or treatment name,
-  and local mode, are unchanged. The same holds for a roles table proposed in
-  local mode and used in null or collaborate mode, unless you set the column
-  with `set_role()`.
-* A call without `seed` now draws a fresh 256-bit key, so two calls give two
-  clones and `set.seed()` no longer repeats one. The recipe holds the key.
-  Pass it as `seed` to repeat the clone. Anyone who has a clone can recover an
-  integer seed by trying them all. Do not use one for a clone you will share.
-* An integer seed gives another clone than in 0.18.0 for:
-    - every set, because each table now draws from a random stream of its own;
-    - local and collaborate clones with two or more scrambled numeric columns;
-    - default clones with `events`, or with a numeric or date column of fewer
-      than 12 distinct values;
-    - a coded numeric id, key or treatment that holds 100000 or a similar round
-      number, where about half the codes of a long column change. A site
-      numbered like that in the `by` of `coords` moves elsewhere, so treat such
-      a clone as a new release of its coordinates;
-    - drawn effects of `controls()` where labels mix case, or where `on` is a
-      factor whose levels are not in alphabetical order.
-
-  Recipes saved by earlier versions still work.
-* `mask_set()` links fewer columns by itself. It no longer links a numeric
-  outcome or covariate that it simulates: in collaborate and local mode, two
-  tables with a yield in common had their yields turned into text codes. In
-  null and collaborate mode it no longer links a categorical covariate: a
-  clinical grade kept its real pattern over the rows. Confirm `gen` as the
-  treatment to join on it, and name any other key in `links`. A column named
-  there is coded, so the clone shows which rows share a value: name keys only.
-  In null and collaborate mode `audit_mask()` grades such a covariate medium,
-  or high in a table where one row holds a value, as in a lookup table, whose
-  row order can give every code back. `write_set()` refuses a high grade by
-  default.
-* `mask_set()` drops a shared column when you give it the action `drop`, or
-  when its name suggests personal data. It used to code the column and keep
-  it. If you name the column in `links`, it stays as a coded key, and a
-  `masque_link_overrides_drop` warning says so. A key that is dropped only by
-  the default for identifiers and text is still linked, unless every other
-  table simulates it.
-* `mask_set()` and `masque()` stop when `alias_names` holds a name that no table
-  of a set has, and suggest the right spelling. A misspelt name was ignored, so
-  the real column name stayed in the clone. A linked key named there keeps its
-  name, and a `masque_alias_names_linked` warning now says so.
-* `jitter_coordinates()` and `coords` refuse values that cannot be a latitude
-  and a longitude in degrees. Eastings and northings in metres moved by less
-  than two metres when the land test was off.
-* `on_land` must be `TRUE`, `FALSE` or a function. Any other value, such as
-  `"yes"`, switched the land test off.
-* A `links` name that cannot be linked, and an unknown key in a `coords`
-  entry, now stop the call.
-* A scrambled column with one to four observed values is refused in null and
-  collaborate mode. In a conditional clone, a column with that few values in a
-  stratum is drawn from the whole column, with a `masque_conditional_sparse`
-  warning.
-* `audit_mask()` finds real rows in a collaborate clone whose numbers were
-  jittered, as with one yield recorded in three units, or a yes/no column beside
-  a precise measurement that it largely decides. Such a clone is now graded high
-  and not written, also when real rows occur more than once or when yes is rare.
-  A column with a single yes cannot be judged. Clones of two
-  closely related measurements recorded to one decimal are often refused too,
-  because they repeat more real rows than a fresh sample would. Give one of the
-  columns the action `noise`, use the default mode, or pass `allow_high = TRUE`
-  after your own review. Do not search for a seed that passes. Real rows that
-  land on another site do not count, so with many sites a clone can still pass.
-  A table of several related 0/1 columns, or of rating scores stored as numbers,
-  is often refused as well, although a fresh sample would repeat most of its
-  rows too. Use the default mode
-  for it, or `allow_high = TRUE` after your own review.
-* An ordered factor is unordered in a default clone, as it already was after
-  `apply_recipe()`, so a model has the same terms on both tables. Its codes are
-  given out at random, so their order meant nothing. Comparisons such as
-  `x > "low"` no longer work on the clone. `unmask()` now gives the order back.
-  Use the action `keep` if your code needs it.
-* `conform_table(types = "auto")` turns a text column into dates only when it
-  holds plain dates. It used to turn timestamps into dates and drop the time of
-  day. A text timestamp is now a factor or stays text, so a default clone codes
-  it or leaves it out. Convert it with `as.POSIXct()` to keep a time.
+* Collaborate mode codes the real names of places: text labels in a column named
+  as a site, trial or environment. A place column that detection is unsure of,
+  such as `farm`, is coded with its rows shuffled, and a warning gives the
+  `set_role()` call that keeps the layout. The action `keep` shows the names.
+* In null and collaborate mode you confirm a treatment or kept design column
+  that only `detect_design()` suggests, such as `gen`. The same warning gives
+  the call.
+* A call without `seed` draws a fresh 256-bit key, which the recipe holds, so
+  `set.seed()` no longer repeats a clone. An integer seed can be found by trying
+  them all: do not use one for a clone you will share. Many clones differ from
+  those of 0.18.0 under the same integer seed. Saved recipes still work.
+* `mask_set()` links fewer columns by itself: no simulated numbers, and no
+  categorical covariates in null and collaborate mode. Name other keys in
+  `links`. It drops a shared column that you drop or whose name suggests
+  personal data, unless `links` names it.
+* A new `masque_real_values` warning names the scrambled numbers of a
+  collaborate clone, or of a default clone where you set that action. They are
+  real values or close to them. Where columns are closely related, such as a
+  disease and the marker that decides it, many pairs in the clone belong to one
+  real person, and `audit_mask()` does not check this. Use the default mode for
+  a clone you will share.
+* `audit_mask()` finds whole real rows in a collaborate clone whose numbers were
+  jittered, as with one yield in three units. Such a clone is graded high and
+  not written. It misses them where a further column differs or one value is
+  very common. Clones of two closely related measurements, or of several related
+  0/1 columns or rating scores stored as numbers, are often refused too. Use the
+  action `noise` or the default mode, or pass `allow_high = TRUE` after your own
+  review.
+* These calls now stop: a name in `alias_names` or `links` that does not exist
+  or cannot be linked, coordinates that are not degrees, an `on_land` value that
+  is not `TRUE`, `FALSE` or a function, an unknown key in `coords`, and a
+  scrambled column with one to four observed values in null and collaborate
+  mode.
+* An ordered factor is unordered in a default clone. `unmask()` gives the order
+  back.
+* `conform_table(types = "auto")` no longer turns text timestamps into dates.
 
 ## Behaviour changes
 
-* Event times declared to `events` in a default clone are drawn from a summary
-  of each gap between events, as other noise columns are. They were resampled,
-  so about three quarters of the clone's times were real follow-up times, and
-  the longest one often among them. The times stay in order and the count of
-  each status pattern stays exact. An infinite time or status is refused.
-* A numeric or date noise column with fewer than 12 distinct values takes the
-  standard draw, which ignores the values, with the
-  `masque_noise_small_sample` warning. In 0.18.0 a long column of a few
-  distinct values could come back almost unchanged.
-* More names are read as coordinates or identifiers and dropped by default,
-  among them `long`, `long.x`, `long (deg)`, `lng`, `latlon`, `site_lat`,
-  `lat_dd`, `Lat1` and `PatientID`.
-* One `masque_table_not_linked` warning lists the shared labels, and the
-  whole-number lookup keys, whose join is lost in the clone, and says why and
-  how to keep it. The other tables of the set stay linked. A numeric key that
-  repeats in every table is not listed.
-* With `alias_names`, the codes in a column start with the alias of its name,
-  as in `col_002_L001`. They started with the real name.
-* In a conditional clone made in collaborate mode, a block, site or other
-  design level with fewer than three observed values of a column no longer
-  passes its own mean to the clone, and neither does a treatment level with
-  one. The rule counted rows before, so the only yield measured at a site could
-  be read from the clone. A local clone can still hold such a value.
-  `audit_mask()` counts observed values too.
-* The `masque_grain_small_units` warning said that a value shared by all rows of
-  a site, such as rainfall, was protected in a collaborate clone of fewer than
-  five sites. The clone shows such values. The warning and the help now say so,
-  also for fewer than five different decimal numbers over more sites, and
-  `audit_mask()` grades the column medium. Such decimals show roughly. Whole
-  numbers show almost exactly, over five or more sites without a warning. The
-  action `noise` or `drop` hides them.
-* `audit_mask()` grades free text with the action `scramble` as medium, as it
-  does kept text, because every real string is in the clone. It was graded low.
-* `write_set(overwrite = TRUE)` names the CSV files in the folder that the set
-  did not write, in a `masque_files_left` warning. It never deletes them, so an
-  original table or an older clone can sit beside the new files.
-* `unmask()` warns about tables that the recipe of a set does not know. It left
-  them out without a word.
+* Event times in a default clone are drawn from a summary. About three quarters
+  of them were real follow-up times.
+* A numeric or date column with fewer than 12 distinct values takes the standard
+  draw in a default clone. Such a column could come back almost unchanged.
+* More names are read as coordinates or identifiers and dropped, such as `long`,
+  `site_lat` and `PatientID`.
+* A conditional collaborate clone no longer follows the mean of a design level
+  with fewer than three observed values, or of a treatment level with one.
+* The clone shows a value shared by all rows of a site, such as rainfall, when
+  there are few sites or few values. The warning and `audit_mask()` now say so.
+  Whole numbers over five or more sites show almost exactly, without a warning.
+  The action `noise` or `drop` hides them.
+* New warnings name tables that are not linked, one position in several `by`
+  groups, old files left by `write_set()`, and tables unknown to `unmask()`.
 
 ## Bug fixes
 
-* `jitter_coordinates()` and `coords` warn when one recorded position falls in
-  more than one group of `by`, as with `by = "plot"`. The groups move on their
-  own, so averaging them can give the real position back.
-* `audit_mask()` grades a label held by one row as high when the factor also has
-  a level that no row uses, as after a filter. It was graded low, and the
-  writers let it through.
-* `audit_mask()` grades a label as high when all its rows are one real row listed
-  again, as when every person is in the table twice. It was graded low. The
-  check needs another covariate or outcome that tells the row apart, so it
-  misses repeated visits that show only a town and a sex. It also misses rows
-  that differ in any column, such as a visit number. A trial with identical
-  replicates can be refused when a measurement holds one value per variety. Give
-  the label column the action `noise`, or use the default mode.
-* `audit_mask()` counts the plots of each block when blocks are numbered within
-  a site, as rep 1 to 4. A conditional clone that followed such small blocks
-  closely was graded low.
-* `audit_mask(m, original = )` audits the clone again against that table. For a
-  default or collaborate clone it returned the stored audit.
-* A column with the action `drop` no longer counts against a clone it is not in.
-  A dropped column with a one-row label was graded high, which stopped every
-  writer. With `allow_high = TRUE`, `handover()` then put its real name in
-  `README.txt`.
+* `audit_mask()` grades a label high when all its rows are one real row listed
+  again, or when the factor has an unused level. It misses repeated rows that
+  differ in any column or that no other covariate or outcome tells apart.
+* `audit_mask(m, original = )` audits the clone again. It returned the stored
+  audit. A dropped column no longer counts against a clone.
 * The clone no longer inherits the keys, indices and attributes of a
-  `data.table`. An inherited index could give away the original row order.
-* A detected environment is coded in collaborate mode whichever mode the roles
-  were proposed in. Its real labels were kept when the roles came from null or
-  local mode.
-* A column dropped because its name suggests personal data now stays dropped
-  when the roles table is used in another mode. To keep such a column, use
-  `set_role()`. Editing `roles$role` is not enough.
-* `save_plan()` keeps the personal-data flag, so a kept contact column is
-  still graded high after `read_plan()`.
-* `mask_set()` settles the roles tables for the mode in use before it links the
-  tables. With roles proposed in another mode, the same site could get
-  different codes in different tables, so a join paired the wrong sites.
-* The key of a recipe, passed as `seed`, gives the same codes in every session.
-  A session that sorts text in another order gave other codes to labels of
-  mixed case, such as `Mace` and `bolac`, so a rebuilt recipe mapped results to
-  the wrong labels. Links of a set, the order of the files in a folder,
-  `synthesise_geospatial()` and drawn control effects no longer depend on that
-  order either. An integer seed still does for the codes of a single table.
-* Two tables join on a numeric key that is stored as integer in one and as
-  decimal in the other. Keys such as 100000 or 200000 got two codes and lost
-  their rows.
-* Numeric ids of 16 digits or more keep one code each. Ids that differed only in
-  the last digits were merged, also as keys of a set, sites in `by` and strata
-  of a conditional clone, and `unmask()` returned wrong ids.
-* Local and collaborate clones keep the correlations of 0/1 columns and other
-  numeric columns with few distinct values. They came out 20 to 60 per cent too
-  weak.
-* The copula keeps the distribution of a column with few distinct values. A
-  0/1 column with 5 per cent ones could lose them all.
-* `Inf` in a whole-number column no longer turns into missing cells in a
-  collaborate clone.
-* Blank labels are coded like any other label and map back. They became
-  missing before.
-* A blank label held by one row no longer stops a conditional clone.
-* A factor that has `NA` as a level, as `addNA()` makes, no longer stops
-  `mask()`, `mask_set()`, `clean_table()` and `conform_table()`.
-* `mask_set(alias_names = TRUE)` works when a table has a dropped column. The
-  call stopped.
-* A numeric key named in `links` may sit in a table of fewer than five rows.
-  The call was refused.
-* `apply_recipe()` accepts the original table when it has row names, and when
-  the clone was made with `clean = "report"`. In the second case it trimmed
-  labels that the clone had kept as they were.
-* `controls(real, plan, recipe = rec)` works with the plan you gave to
-  `mask()`, as documented. It was refused as changed.
-* `set_role()` on a roles table without a mode uses the null-mode defaults.
-* Text in braces in a column, table or label name was run as R code when a
-  result, a control spec or a plan was printed, a plan read from a file
-  included. It is now printed as it is.
-* Messages give advice that works. The refusal to write a clone says what clears
-  a high grade. A column of fewer than five values is no longer advised to be
-  kept, which shows the values. `coords` is no longer advised for an `easting`
-  or in a set, nor `max_tries` in `mask()`.
-* The note that `handover()` writes says that the scrambled columns of a
-  collaborate clone hold real values, or numbers close to them, on other rows.
-  It called them draws from a summary.
-* `data_card()` marks the counts of coordinates that `coords` moved as
-  estimates. They were marked as exact.
-* Printing a plan counts text and other columns too.
+  `data.table`, which could give away the row order.
+* Roles proposed in one mode and used in another keep the coding of environments
+  and the dropping of personal data, and no longer pair the wrong rows in a set.
+* A key gives the same codes in every session, whatever its sort order.
+* Keys stored as integer in one table and decimal in another join, and numeric
+  ids of 16 digits or more are no longer merged.
+* Local and collaborate clones keep the correlations of 0/1 columns, which came
+  out 20 to 60 per cent too weak.
+* `Inf` and blank labels no longer become missing.
+* `NA` as a factor level, row names, and dropped columns with `alias_names` no
+  longer stop a call.
+* Text in braces in a name is printed, not run as code.
 
 ## Other changes
 
-* openssl is now an import. It supplies the random keys, and the warning
-  `masque_owner_key_unavailable` is gone.
-* `citation("masque")` gives the CRAN DOI and the package website.
-* The help pages, README and vignettes are corrected where they did not match
-  what the functions do, and the vignettes show how to confirm a detected
-  treatment.
+* openssl is now an import. It supplies the random keys.
+* Help pages, README and vignettes are corrected where they did not match what
+  the functions do.
 
 # masque 0.18.0
 
