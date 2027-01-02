@@ -18,7 +18,7 @@ For a \code{masque}, a data.table (the synthetic table); for a
 Extract the synthetic data from a masque object
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 m <- mask(iris, r, seed = 1)
 head(synthetic(m))

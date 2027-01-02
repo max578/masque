@@ -23,7 +23,10 @@ synthesise_geospatial(
 (needed only to count distinct sites per anchor).}
 
 \item{anchor_col}{Name of the column whose levels anchor each cluster
-(e.g., \code{"M_STATE"}). Must exist in both \code{synth} and \code{original}.}
+(e.g., \code{"state"}). Must exist in both \code{synth} and \code{original}, with the
+same labels. A default clone codes a categorical design column, and an
+anchor whose labels do not match gives one site per level, so set the
+anchor's action to \code{keep} before masking.}
 
 \item{lat_col, lon_col}{Column names of the latitude and longitude
 fields to overwrite in \code{synth}.}
@@ -50,7 +53,7 @@ uses \code{withr::local_preserve_seed()} so the caller's RNG state is
 left untouched.}
 }
 \value{
-\code{synth}, with \code{lat_col} and \code{lon_col} overwritten by the
+\code{synth}, in the class it was given, with \code{lat_col} and \code{lon_col} overwritten by the
 re-anchored coordinates.
 }
 \description{
@@ -68,12 +71,13 @@ missing coordinates, call \code{synthesise_geospatial()} to substitute
 plausible points. The synthetic ends up with:
 
 \describe{
-\item{the same number of distinct sites per anchor level}{
-(e.g., if the original has five distinct trial sites in NSW,
-the synthetic will have five fake sites in NSW);}
-\item{the original's per-site replication distribution}{
-(each fake site receives a share of the synthetic rows
-proportional to its real counterpart's count);}
+\item{up to the same number of distinct sites per anchor level}{
+(five trial sites in NSW in the original give five fake sites in
+NSW when each holds several rows);}
+\item{the original's per-site replication, on average}{
+(rows are assigned to fake sites at random, in proportion to the
+real sites' counts. Small sites may get no rows, and the clone then
+has fewer sites than the original);}
 \item{within-site tight clustering and between-site spread}{
 (small jitter within site; larger spread between sites within
 each anchor centroid's neighbourhood).}
@@ -102,11 +106,11 @@ df <- data.frame(
   lon   = stats::rnorm(n, 145, 0.3),
   y     = stats::rnorm(n)
 )
-roles <- propose_roles(df, detect = FALSE)
-roles$role[roles$col == "y"] <- "outcome"
-roles$role[roles$col \%in\% c("lat", "lon")] <- "covariate"
-roles$role[roles$col == "state"] <- "design"
-m <- mask(df, roles, mode = "collaborate", seed = 1L)
+roles <- propose_roles(df, mode = "collaborate", detect = FALSE)
+roles <- set_role(roles, "y", role = "outcome")
+roles <- set_role(roles, c("lat", "lon"), role = "covariate")
+roles <- set_role(roles, "state", role = "design")
+m <- mask(df, roles, seed = 1L)
 centroids <- list(
   NSW = c(lat = -32.5, lon = 147),
   VIC = c(lat = -36.5, lon = 144)

@@ -74,21 +74,13 @@ test_that("Round-trip: save then read then apply recipe (cross-process)", {
   expect_equal(as.character(back$Genotype), as.character(df$Genotype))
 })
 
-test_that("Round-trip on MET tab_04 (skip if .fst fixture absent)", {
-  skip_on_cran()
-  skip_if_not_installed("fst")
-  fpath <- file.path(Sys.getenv("MASQUE_MET_FIXTURE_DIR", "."), "fst_00_dataset_tab_04.fst")
-  skip_if_not(
-    file.exists(fpath),
-    sprintf("Local-only MET fixture not at %s", fpath)
-  )
-
-  df <- fst::read_fst(fpath, as.data.table = FALSE)
-  # detect = FALSE keeps a single treatment (Cultivar_Habit demoted) for the
+test_that("Round-trip on a trial workbook", {
+  df <- met_workbook_fixture()
+  # detect = FALSE keeps a single treatment (Growth_Habit demoted) for the
   # `trt_001` check below.
   r <- propose_roles(df, detect = FALSE, mode = "local")
-  r$role[r$col == "G_Yield_Tn_ha"] <- "outcome"
-  r$role[r$col == "Cultivar_Habit"] <- "covariate"
+  r$role[r$col == "Grain_Yield"] <- "outcome"
+  r$role[r$col == "Growth_Habit"] <- "covariate"
 
   m <- suppressWarnings(mask(df, r, mode = "collaborate", seed = 1))
   rec <- recipe(m)
@@ -99,5 +91,5 @@ test_that("Round-trip on MET tab_04 (skip if .fst fixture absent)", {
 
   back <- unmask(fwd, rec)
   expect_equal(as.character(back$Genotype), as.character(df$Genotype))
-  expect_equal(as.character(back$M_STATE), as.character(df$M_STATE))
+  expect_identical(back$Trial, df$Trial)
 })

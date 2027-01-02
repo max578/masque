@@ -23,7 +23,9 @@ jitter_coordinates(
 \item{df}{A data frame containing the coordinate columns.}
 
 \item{lat_col, lon_col}{Column names of the latitude and longitude (numeric,
-in decimal degrees).}
+in decimal degrees). A latitude beyond 90 or a longitude beyond 180, as in
+eastings and northings in metres, is refused with
+\code{masque_bad_coords_refusal}: convert them to degrees first.}
 
 \item{by}{How rows are grouped into sites. \code{NULL} (default) groups rows that
 share an identical input coordinate pair. A character vector names one or
@@ -34,7 +36,10 @@ row independently (the pre-0.10.0 behaviour). See the section above.}
 
 \item{min_km, max_km}{Inner and outer radii of the donut, in kilometres
 (used when \code{method = "donut"}). Every site moves at least \code{min_km} and at
-most \code{max_km}.}
+most \code{max_km}, computed on a sphere. On the ellipsoid of the Earth the
+distance is within 1 per cent of that, up to 80 degrees of latitude and for
+radii up to 20 km. Near the equator a site can move 0.7 per cent less than
+\code{min_km}.}
 
 \item{sd_km}{Per-axis standard deviation in kilometres (used when
 \code{method = "gaussian"}).}
@@ -43,17 +48,19 @@ most \code{max_km}.}
 displacement that lands in the sea, using \code{\link[maps:map.where]{maps::map.where()}} (requires the
 \code{maps} package). A function \verb{function(lon, lat)} returning a logical vector
 supplies your own test (for example an \code{sf}-based high-resolution
-coastline). \code{FALSE} applies no constraint. The test conditions the annulus:
+coastline). \code{FALSE} applies no constraint. Any other value is refused. The test conditions the annulus:
 near a coast the accepted directions are the ones on land, so the mean
 displacement points inland and the median distance can move by kilometres,
 while no point falls inside \code{min_km}. A site that cannot reach land is
 missing.}
 
-\item{max_tries}{Maximum re-draws per site before giving up. Default \code{100}.
+\item{max_tries}{Maximum re-draws per site before giving up. Default \code{100},
+which is also what \code{coords} in \code{\link[=mask]{mask()}} uses.
 A site that cannot be placed on land is set to \code{NA} on both axes, with a
 warning: masque never emits the true coordinate as though it were masked.}
 
-\item{seed}{Optional integer seed for reproducibility. The caller's RNG state
+\item{seed}{Optional integer seed for reproducibility. With \code{NULL} (default)
+every call moves the points differently. The caller's RNG state
 is preserved. Several published jitters of the same point average toward
 it: keep the seed (a \code{\link[=mask]{mask()}} recipe records it) and do not publish more
 than one jittered release of the same sites.}
@@ -63,7 +70,7 @@ than one jittered release of the same sites.}
 structure. Takes precedence over \code{by}. Not for direct use.}
 }
 \value{
-\code{df}, with \code{lat_col} and \code{lon_col} overwritten by the jittered
+\code{df}, in the class it was given, with \code{lat_col} and \code{lon_col} overwritten by the jittered
 coordinates (rounded to five decimal places, about one metre).
 }
 \description{
@@ -80,8 +87,8 @@ of points can move much further than intended.
 }
 \details{
 The displacement is computed in kilometres and converted to degrees with a
-\code{cos(latitude)} correction on longitude, so the true ground distance matches
-the requested magnitude at any latitude. Each candidate is checked against a
+\code{cos(latitude)} correction on longitude, so the ground distance stays close
+to the requested magnitude at any latitude. Each candidate is checked against a
 land mask and re-drawn until it falls on land, so a coastal point is never
 pushed offshore. The original NA pattern is preserved cell-by-cell and the
 two axes stay paired (if either coordinate is missing, both are set to NA).
@@ -97,13 +104,18 @@ source table has one true coordinate per place. \code{by} chooses how a site is
 identified:
 \itemize{
 \item \code{by = NULL} (default) treats rows that share an input coordinate pair, to
-nine decimal places, as one site. This needs no user action and cannot alter genuinely
-point-level data, where every input pair is already distinct.
+nine decimal places, as one site. This needs no user action. Points
+recorded separately within one field each count as a site, so each moves on
+its own and their mean stays close to the middle of the field. Name the
+field in \code{by} to move them together.
 \item \code{by = c("trial")} (one or more column names) treats rows sharing those
 values as one site, for the case where a site's recorded coordinates differ
 slightly between rows. Where such a group holds more than one distinct
 input coordinate, the group's row-weighted centroid is used and the
-consolidation is reported.
+consolidation is reported. Where one recorded position falls in more than
+one group, for example with \code{by = "plot"} or one position repeated over
+years, the groups move on their own and their mean lies near the position.
+A \code{masque_geo_ungrouped} warning then says so.
 \item \code{by = FALSE} displaces every row independently, as versions before 0.10.0
 did, and warns if the input carries repeated coordinate pairs. The draw
 follows the row's position, so shuffled rows move differently.
@@ -161,7 +173,9 @@ Choose the unit carefully. It is the finest grouping that denotes \strong{one
 physical place at one time}. For a multi-year trial series that is location
 by year, not location alone: trials at one named location in different
 seasons usually sit in different paddocks, and one displacement for all of
-them would misplace every season but one.
+them would misplace every season but one. Where the table gives one position
+for all the seasons of a location, use the location, since the seasons would
+otherwise average back to it.
 }
 
 \section{Choosing the magnitude}{

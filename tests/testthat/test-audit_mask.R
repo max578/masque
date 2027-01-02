@@ -71,7 +71,7 @@ test_that("audit_mask flags PII-retained as HIGH", {
   r <- propose_roles(df, mode = "local")
   r$role[r$col == "yield"] <- "outcome"
   # User OVERRIDES auto-flag and keeps contact_person as covariate
-  r$role[r$col == "contact_person"] <- "covariate"
+  r <- set_role(r, "contact_person", role = "covariate")
   expect_warning(
     m <- mask(df, r, mode = "collaborate", seed = 1),
     "HIGH leakage"
@@ -113,7 +113,7 @@ test_that("Collaborate mode warns at mask() time on HIGH leakage", {
   )
   r <- propose_roles(df, mode = "local")
   r$role[r$col == "yield"] <- "outcome"
-  r$role[r$col == "contact_email"] <- "covariate"
+  r <- set_role(r, "contact_email", role = "covariate")
   expect_warning(mask(df, r, mode = "collaborate", seed = 1), "HIGH leakage")
 })
 

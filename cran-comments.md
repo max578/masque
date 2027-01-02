@@ -1,38 +1,27 @@
 ## Submission
 
-This is masque 0.18.0. It corrects the test failures shown on the CRAN check
-page for 0.16.0, which the CRAN Team asked on 2026-11-20 to have corrected
-before 2026-12-11.
+This is masque 0.18.1, a fix release that closes disclosure faults. masque
+makes synthetic copies of confidential tables. A review of 0.18.0 found cases in
+which a copy could show more of the original data than the documentation says,
+with no warning: real follow-up times in a default copy, real place names in a
+copy meant to be shared, and the index of a `data.table`, which gives the
+original row order. It also found wrong results, such as merged identifiers of
+16 digits. These are corrected here. A copy made for a trusted partner still
+reuses measured values by design. A new warning, `masque_real_values`, now names
+those columns and the remedy. We submit within two months of 0.18.0
+because users of 0.18.0 may be sharing such copies.
 
-* **Cause.** Three tests read the attribute in which S7 kept an object's
-  class. S7 1.0.0, released on 2026-11-19, renamed that attribute, and the
-  tests failed on every platform that had the new S7. The package's own code
-  never used the attribute.
-* **Correction.** The tests now use S7's exported functions only. The package
-  requires S7 (>= 1.0.0), because a recipe file saved under S7 1.0.0 cannot be
-  read under an earlier S7.
-* **R-devel.** Two tests that compared whole recipe objects failed under
-  R-devel (2026-11-19 r90939) because the comparison entered S7's namespace.
-  They now compare each recipe's class and properties.
-
-The version moves from 0.16.0 to 0.18.0 because two releases were finished
-while 0.16.0 was in review and were never submitted. Their changes come with
-this correction so that a second update does not follow within weeks.
-`NEWS.md` lists them. The main one is a changed default: a synthetic copy now
-keeps only the experimental design and the pattern of missing values exactly,
-and draws every other value independently. The earlier behaviour remains
-available through an argument. The release also adds known-truth control
-datasets and a plan object, and corrects the coordinate displacement and the
-leakage audit. The title and description were rewritten to describe the new
-default.
-
-`Authors@R` now names the funder and copyright holder, the Grains Research and
-Development Corporation, which 0.16.0 omitted. `LICENSE` reads "masque
-authors" to match. The maintainer and the licence are unchanged.
+`NEWS.md` lists the changes, breaking changes first. Some calls now stop, and
+some copies change under the same seed, because the faults could not be closed
+otherwise. openssl moves from Suggests to Imports. The maintainer and the
+licence are unchanged.
 
 ## Test environments
 
 * Local: macOS (Apple Silicon), R 4.6.1, S7 1.0.0.
+
+To keep the check short, the regression tests (`test-fix*`) run only where
+`NOT_CRAN` is set. They pass locally.
 
 ## R CMD check results
 
@@ -41,8 +30,9 @@ authors" to match. The maintainer and the licence are unchanged.
 * The incoming check may list the ROR ID `02xwr1996` as possibly invalid, with
   ror.org answering 429 (Too Many Requests). The ID is that of the Grains
   Research and Development Corporation and is active in the ROR registry.
-* Days since last update: this update corrects the check failures the CRAN
-  Team asked to have corrected.
+* "deciles" and "th" are flagged as possibly misspelled in the Description.
+  Both are correct: "th" is the suffix of "99th percentile".
+* Days since last update: see above.
 
 ## Reverse dependencies
 

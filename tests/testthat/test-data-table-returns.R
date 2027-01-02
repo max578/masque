@@ -32,13 +32,13 @@ test_that("read_set returns data.tables", {
 })
 
 test_that("roles keep their mode through a column edit", {
-  roles <- propose_roles(iris, mode = "collaborate")
+  roles <- quiet_detection(propose_roles(iris, mode = "collaborate"))
   roles[roles$col == "Species", "role"] <- "covariate"
   expect_identical(attr(roles, "mode"), "collaborate")
 })
 
 test_that("editing an extracted table by reference leaves the masque intact", {
-  m <- mask(iris, propose_roles(iris, mode = "collaborate"), seed = 1L)
+  m <- mask(iris, quiet_detection(propose_roles(iris, mode = "collaborate")), seed = 1L)
   s <- synthetic(m)
   data.table::set(s, j = "extra", value = 1)
   expect_false("extra" %in% names(synthetic(m)))
@@ -62,4 +62,19 @@ test_that("a := edit on a returned table never reaches the input", {
   cl <- clean_table(dt, clean = "off", quiet = TRUE)
   data.table::set(cl$data, i = 1L, j = 1L, value = -1)
   expect_false(dt[[1L]][1L] == -1)
+})
+
+test_that("the coordinate functions return the class they are given", {
+  df <- data.frame(s = rep(c("a", "b"), 6L), lat = -34, lon = 139)
+  move <- function(x) jitter_coordinates(x, "lat", "lon", on_land = FALSE, seed = 1L)
+  anchor <- function(x) {
+    synthesise_geospatial(
+      x, df, "s", "lat", "lon",
+      list(a = c(lat = -30, lon = 140), b = c(lat = -35, lon = 145)), seed = 1L
+    )
+  }
+  for (f in list(move, anchor)) {
+    expect_identical(class(f(df)), "data.frame")
+    expect_s3_class(f(data.table::as.data.table(df)), "data.table")
+  }
 })

@@ -155,23 +155,13 @@ test_that("roles_validate errors on non-numeric scrambled outcome", {
   expect_error(roles_validate(r), "outcomes can be scrambled")
 })
 
-# Real MET fixture smoke test (skipped under R CMD check) --------------------
-
-test_that("mask() runs end-to-end on MET tab_04 (skip if fixture absent)", {
-  skip_on_cran()
-  skip_if_not_installed("fst")
-  fpath <- file.path(Sys.getenv("MASQUE_MET_FIXTURE_DIR", "."), "fst_00_dataset_tab_04.fst")
-  skip_if_not(
-    file.exists(fpath),
-    sprintf("Local-only MET fixture not at %s", fpath)
-  )
-
-  df <- fst::read_fst(fpath, as.data.table = FALSE)
+test_that("mask() runs end-to-end on a trial workbook", {
+  df <- met_workbook_fixture()
   # detect = FALSE keeps a single treatment; multiple treatments are tested in
   # test-mask-multi-treatment.R.
   r <- propose_roles(df, detect = FALSE, mode = "local")
-  r$role[r$col == "G_Yield_Tn_ha"] <- "outcome"
-  r$role[r$col == "Cultivar_Habit"] <- "covariate"
+  r$role[r$col == "Grain_Yield"] <- "outcome"
+  r$role[r$col == "Growth_Habit"] <- "covariate"
 
   m <- suppressWarnings(mask(df, r, seed = 1))
   s <- synthetic(m)
@@ -186,5 +176,5 @@ test_that("mask() runs end-to-end on MET tab_04 (skip if fixture absent)", {
   expect_identical(s$Rep, df$Rep)
   expect_identical(s$Row, df$Row)
   expect_identical(s$Column, df$Column)
-  expect_equal(is.na(s$G_Yield_Tn_ha), is.na(df$G_Yield_Tn_ha))
+  expect_equal(is.na(s$Grain_Yield), is.na(df$Grain_Yield))
 })

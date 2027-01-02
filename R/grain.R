@@ -78,11 +78,21 @@
     return(list())
   }
 
-  lapply(unique(grain_of), function(i) {
+  # Units with a value, per column. A column short of the floor forms a group of
+  # its own, so it does not take the others to row level with it.
+  n_obs <- vapply(names(grain_of), function(cl) {
+    gid <- .unit_id(df, units[[grain_of[[cl]]]])
+    data.table::uniqueN(gid[!is.na(df[[cl]])])
+  }, integer(1L))
+  short <- n_obs < .MIN_STRATUM
+  key <- unique(data.frame(i = grain_of, short = short, row.names = NULL))
+  lapply(seq_len(nrow(key)), function(k) {
+    mine <- grain_of == key$i[k] & short == key$short[k]
     list(
-      unit        = units[[i]],
-      cols        = names(grain_of)[grain_of == i],
-      n_units     = n_groups[[i]],
+      unit        = units[[key$i[k]]],
+      cols        = names(grain_of)[mine],
+      n_units     = n_groups[[key$i[k]]],
+      n_observed  = min(n_obs[mine]),
       synthesised = "unit",
       reason      = ""
     )
@@ -90,9 +100,9 @@
 }
 
 # Internal: mark each grain group "unit" or "row" (grain = FALSE, or a small
-# grain in a shareable mode that would resample real values, with a warning);
-# returns the groups and recipe lines.
-.resolve_grain <- function(groups, grain, mode, roles = NULL) {
+# grain in a shareable mode, with a warning); returns the groups and recipe
+# lines.
+.resolve_grain <- function(groups, grain, mode, roles = NULL, df = NULL) {
   lines <- character()
   for (i in seq_along(groups)) {
     g <- groups[[i]]
@@ -109,19 +119,28 @@
         cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_units,
         if (length(g$cols) > 1L) "were" else "was"
       ))
-    } else if (.shareable_mode(mode) && g$n_units < .MIN_STRATUM &&
+    } else if (.shareable_mode(mode) && g$n_observed < .MIN_STRATUM &&
       !.all_noise(g$cols, roles)) {
       g$synthesised <- "row"
       g$reason <- sprintf("fewer than %d units", .MIN_STRATUM)
       msg <- sprintf(
         paste0(
-          "%s %s constant within %s, which has %d units, fewer than %d: ",
-          "resampling that few real values would disclose them, so %s ",
-          "synthesised row by row and the clone does not keep that grain."
+          "%s %s constant within %s, which has %d units with a value, fewer than %d: ",
+          "%s synthesised row by row and the clone does not keep that grain."
         ),
-        cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_units,
+        cols, if (length(g$cols) > 1L) "are" else "is", unit, g$n_observed,
         .MIN_STRATUM, if (length(g$cols) > 1L) "they were" else "it was"
       )
+      shown <- g$cols[roles$action[match(g$cols, roles$col)] == "scramble"]
+      if (length(shown)) {
+        msg <- paste0(msg, sprintf(
+          paste0(
+            " The clone still shows the few real values of %s. Use the action ",
+            "\"noise\" or \"drop\" to hide them."
+          ),
+          paste(shown, collapse = ", ")
+        ))
+      }
       warning(warningCondition(msg, class = "masque_grain_small_units"))
       lines <- c(lines, msg)
     } else {
@@ -133,6 +152,26 @@
         cols, unit, g$n_units,
         if (length(g$cols) > 1L) "their" else "its"
       ))
+      few <- if (.shareable_mode(mode)) {
+        Filter(function(cl) {
+          roles$action[match(cl, roles$col)] == "scramble" &&
+            .few_values(df[[cl]])
+        }, g$cols)
+      }
+      if (length(few)) {
+        msg <- sprintf(
+          paste0(
+            "%s %s constant within %s and %s fewer than %d different values. The ",
+            "clone still shows roughly the few real values of %s. Use the action ",
+            "\"noise\" or \"drop\" to hide them."
+          ),
+          paste(few, collapse = ", "), if (length(few) > 1L) "are" else "is",
+          unit, if (length(few) > 1L) "have" else "has", .MIN_STRATUM,
+          paste(few, collapse = ", ")
+        )
+        warning(warningCondition(msg, class = "masque_grain_small_units"))
+        lines <- c(lines, msg)
+      }
     }
     groups[[i]] <- g
   }
@@ -147,8 +186,9 @@
 
 # Internal: synthesise one grain group on its unit table and broadcast each
 # unit's value to its non-missing rows; returns the columns and level maps.
+# `code_name` gives the name a column's codes start with.
 .synthesise_grain_group <- function(df, group, roles, jitter,
-                                    noise = "summary") {
+                                    noise = "summary", code_name = identity) {
   cols <- group$cols
   row_unit <- .unit_id(df, group$unit)
   n_units <- max(row_unit)
@@ -165,11 +205,11 @@
   maps <- list()
   notes <- character()
 
-  # Noise columns draw one independent value per unit; the finite-count rule
-  # counts units, since each unit's value is one summary input.
+  # Noise columns draw one independent value per unit; the small-sample rule
+  # reads the unit values, since each unit's value is one summary input.
   for (cl in cols[action == "noise"]) {
     res <- .noise_column(ut[[cl]], noise,
-      prefix = paste0(cl, "_L"), name = cl,
+      prefix = paste0(code_name(cl), "_L"), name = cl,
       what = c("observed unit", "observed units")
     )
     new_unit[[cl]] <- res$x
@@ -202,13 +242,15 @@
     obs <- !is.na(x)
     if (is.factor(new_unit[[cl]])) {
       # Coded noise levels replace the original vocabulary.
-      x <- factor(x, levels = levels(new_unit[[cl]]))
+      x <- factor(
+        x, levels = levels(new_unit[[cl]]), ordered = is.ordered(new_unit[[cl]])
+      )
     } else if (is.character(new_unit[[cl]]) && !is.character(x)) {
       x <- as.character(x)
     }
     x[obs] <- new_unit[[cl]][row_unit[obs]]
     if (identical(action[match(cl, cols)], "alias")) {
-      res <- alias_levels(x, prefix = paste0(cl, "_L"))
+      res <- alias_levels(x, prefix = paste0(code_name(cl), "_L"))
       x <- res$x
       maps[[cl]] <- res$map
     }
@@ -217,6 +259,13 @@
   list(columns = out, level_maps = maps, notes = notes)
 }
 
+
+# TRUE for decimal numbers with fewer distinct values than the stratum floor.
+# Whole numbers, such as codes and scores, repeat by nature.
+.few_values <- function(x) {
+  is.numeric(x) && !.is_whole_valued(x) &&
+    data.table::uniqueN(x, na.rm = TRUE) < .MIN_STRATUM
+}
 
 # TRUE when `x` holds at most one distinct non-missing value per group id.
 .constant_within <- function(gid, x) {

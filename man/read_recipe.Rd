@@ -19,7 +19,7 @@ contains a \code{masque_recipe} or a \code{masque_recipe_set} bundle and informs
 the one currently installed. Bundles are read from masque 0.16.0 on.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 m <- mask(iris, r, mode = "collaborate", seed = 1)
 tmp <- tempfile(fileext = ".rds")

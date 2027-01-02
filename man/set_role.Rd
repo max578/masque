@@ -17,7 +17,8 @@ must be present in \code{roles$col}.}
 \code{"id"}, \code{"text"}, \code{"other"}.}
 
 \item{action}{Optional single action to assign to all of \code{cols}. One
-of \code{"keep"}, \code{"scramble"}, \code{"alias"}, \code{"drop"}. When \code{NULL} (the
+of \code{"keep"}, \code{"noise"}, \code{"scramble"}, \code{"alias"}, \code{"drop"};
+\code{\link[=role_options]{role_options()}} lists the pairs each kind accepts. When \code{NULL} (the
 default) and \code{role} was supplied, the action is re-resolved to the
 default for the new role.}
 }
@@ -36,7 +37,7 @@ Direct edits (\code{roles$role[roles$col == "x"] <- "outcome"}) also work,
 but leave \code{roles$action} unchanged.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Sepal.Length", role = "outcome")
 r <- set_role(r, "Species", action = "keep")
 r[, c("col", "role", "action")]

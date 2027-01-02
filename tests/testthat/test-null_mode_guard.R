@@ -10,7 +10,8 @@ null_guard_fixture <- function() {
       variety = factor(rep(sprintf("V%02d", 1:12), 4L)),
       yield = round(stats::rnorm(n, 5, 1), 2),
       protein = stats::runif(n, 9, 14),
-      count = stats::rpois(n, 3),
+      # Counts over 12 or more values, so they take the summary draw.
+      count = stats::rpois(n, 3) * 5L + rep(0:4, length.out = n),
       soil = sample(c("clay", "loam", "sand"), n, TRUE),
       irrigated = sample(c(TRUE, FALSE), n, TRUE),
       sown = as.Date("2021-05-01") + sample(0:30, n, TRUE),

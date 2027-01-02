@@ -215,3 +215,35 @@ legacy_base_oracle <- function() {
     )
   )
 }
+
+# Three trials of 12 varieties in two replicates on a 6 x 4 field, with a
+# contact, a position, a date, a variety group and an outcome with gaps.
+met_workbook_fixture <- function() {
+  withr::with_seed(21L, {
+    out <- expand.grid(
+      Row = 1:6, Column = 1:4, Trial = c("T1", "T2", "T3"),
+      KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE
+    )
+    out$Rep <- (out$Column + 1L) %/% 2L
+    entry <- unlist(replicate(6L, sample.int(12L), simplify = FALSE))
+    out$Genotype <- factor(sprintf("Line%02d", entry))
+    out$Growth_Habit <- c("erect", "prostrate", "semi")[entry %% 3L + 1L]
+    out$Trial_Contact <- rep(c("Ash", "Birch", "Cedar"), each = 24L)
+    out$Trial_GPS_S <- rep(c(-34.1, -33.2, -35.7), each = 24L)
+    out$Sowing_Date <- as.Date("2021-05-01") + rep(c(0L, 9L, 20L), each = 24L)
+    out$Grain_Yield <- round(stats::rnorm(72L, 4, 0.6), 2)
+    out$Grain_Yield[c(5L, 31L, 60L)] <- NA
+    out
+  })
+}
+
+# The same kind of trial with upper-case headers and a site-year layout.
+met_upper_case_fixture <- function() {
+  out <- expand.grid(
+    VARIETY = sprintf("Line%02d", 1:8), REP = 1:3,
+    SITE = c("North", "South"), YEAR = 2020:2021,
+    KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE
+  )
+  out$YIELD <- withr::with_seed(22L, round(stats::rnorm(nrow(out), 4), 2))
+  out
+}

@@ -7,8 +7,8 @@ abstract: >-
   analysis code can be written and tested without the real values. By
   default, every outcome and covariate is simulated independently, with
   no link to other columns or to the real rows. Each numeric column
-  keeps only its approximate range and shape. The experimental design
-  and the pattern of missing values are kept exactly, and category
+  keeps only an eleven-point summary: its 1st percentile, deciles and
+  99th percentile. The experimental design and the pattern of missing values are kept exactly, and category
   labels, including those of the design and the treatments, are replaced
   by codes. Columns that look like identifiers or free text are left
   out. More of the real structure can be kept on request, at the cost of
@@ -35,7 +35,8 @@ authors:
 repository-code: "https://github.com/max578/masque"
 url: "https://max578.github.io/masque/"
 license: MIT
-version: 0.18.0
+version: 0.18.1
+doi: 10.32614/CRAN.package.masque
 keywords:
   - synthetic-data
   - data-masking

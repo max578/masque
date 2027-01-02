@@ -13,12 +13,13 @@
 #' plausible points. The synthetic ends up with:
 #'
 #' \describe{
-#'   \item{the same number of distinct sites per anchor level}{
-#'     (e.g., if the original has five distinct trial sites in NSW,
-#'     the synthetic will have five fake sites in NSW);}
-#'   \item{the original's per-site replication distribution}{
-#'     (each fake site receives a share of the synthetic rows
-#'     proportional to its real counterpart's count);}
+#'   \item{up to the same number of distinct sites per anchor level}{
+#'     (five trial sites in NSW in the original give five fake sites in
+#'     NSW when each holds several rows);}
+#'   \item{the original's per-site replication, on average}{
+#'     (rows are assigned to fake sites at random, in proportion to the
+#'     real sites' counts. Small sites may get no rows, and the clone then
+#'     has fewer sites than the original);}
 #'   \item{within-site tight clustering and between-site spread}{
 #'     (small jitter within site; larger spread between sites within
 #'     each anchor centroid's neighbourhood).}
@@ -40,7 +41,10 @@
 #' @param original The original data frame from which `synth` was derived
 #'   (needed only to count distinct sites per anchor).
 #' @param anchor_col Name of the column whose levels anchor each cluster
-#'   (e.g., `"M_STATE"`). Must exist in both `synth` and `original`.
+#'   (e.g., `"state"`). Must exist in both `synth` and `original`, with the
+#'   same labels. A default clone codes a categorical design column, and an
+#'   anchor whose labels do not match gives one site per level, so set the
+#'   anchor's action to `keep` before masking.
 #' @param lat_col,lon_col Column names of the latitude and longitude
 #'   fields to overwrite in `synth`.
 #' @param anchor_centroids Named list keyed by anchor levels; each
@@ -61,7 +65,7 @@
 #'   uses `withr::local_preserve_seed()` so the caller's RNG state is
 #'   left untouched.
 #'
-#' @return `synth`, with `lat_col` and `lon_col` overwritten by the
+#' @return `synth`, in the class it was given, with `lat_col` and `lon_col` overwritten by the
 #'   re-anchored coordinates.
 #'
 #' @examples
@@ -75,11 +79,11 @@
 #'   lon   = stats::rnorm(n, 145, 0.3),
 #'   y     = stats::rnorm(n)
 #' )
-#' roles <- propose_roles(df, detect = FALSE)
-#' roles$role[roles$col == "y"] <- "outcome"
-#' roles$role[roles$col %in% c("lat", "lon")] <- "covariate"
-#' roles$role[roles$col == "state"] <- "design"
-#' m <- mask(df, roles, mode = "collaborate", seed = 1L)
+#' roles <- propose_roles(df, mode = "collaborate", detect = FALSE)
+#' roles <- set_role(roles, "y", role = "outcome")
+#' roles <- set_role(roles, c("lat", "lon"), role = "covariate")
+#' roles <- set_role(roles, "state", role = "design")
+#' m <- mask(df, roles, seed = 1L)
 #' centroids <- list(
 #'   NSW = c(lat = -32.5, lon = 147),
 #'   VIC = c(lat = -36.5, lon = 144)
@@ -132,7 +136,8 @@ synthesise_geospatial <- function(synth, original,
       o[[lat_col]], o[[lon_col]],
       sep = "\u0001"
     )
-    tab <- table(o$.key)
+    # The C order, so that a seed gives one result in every session.
+    tab <- table(factor(o$.key, sort(unique(o$.key), method = "radix")))
     keys <- strsplit(names(tab), "\u0001", fixed = TRUE)
     sites <- data.frame(
       anchor = vapply(keys, `[`, character(1L), 1L),

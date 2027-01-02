@@ -3,8 +3,8 @@
 #' Returns a per-column audit data.table, with table-level checks attached, and
 #' prints a severity-grouped report.
 #' Auto-runs in `mode = "null"` and `mode = "collaborate"` at [mask()] time and stores the
-#' result on the masque object (`m@audit`); for local-mode audits or
-#' explicit re-audits, pass the original data frame via `original`.
+#' result on the masque object (`m@audit`). Pass the original data frame via
+#' `original` to audit a local-mode clone, or to audit any clone again.
 #' A null-mode clone is graded on the same scale as a collaborate clone:
 #' wherever a rule below names collaborate mode, it applies to null mode too.
 #'
@@ -16,7 +16,8 @@
 #'   \item `kind`: storage kind.
 #'   \item `leakage_class`: `low`, `medium`, or `high`.
 #'   \item `n_unique_levels`: distinct non-NA values (categorical only).
-#'   \item `freq_min`: minimum per-level frequency (categorical only).
+#'   \item `freq_min`: minimum per-level frequency (categorical and linked
+#'     columns only).
 #'   \item `exact_match_pct`: percentage of synthetic cells equal to the
 #'     original cell (numeric only; cell-by-cell).
 #'   \item `na_pct`: percentage of NA cells in the original column.
@@ -48,7 +49,8 @@
 #'   \item `same_row_joint`: rows whose every content column equals the
 #'     original row.
 #'   \item `whole_row`: clone rows equal to some original row on every
-#'     retained column.
+#'     retained column. A number moved by the jitter of a collaborate clone is
+#'     read at the precision the original was recorded to.
 #'   \item `rare_cross`: in the cross of visible (not aliased) categorical
 #'     covariates and outcomes, clone cells holding one row whose
 #'     combination is also a single row in the original.
@@ -64,10 +66,19 @@
 #'   \item Outcome with action `keep` in collaborate -> `high`, or `medium`
 #'     when [mask()] was called with `allow_kept_outcome = TRUE`, which the
 #'     recipe records.
+#'   \item Free text left as it is or only shuffled in collaborate ->
+#'     `medium`, since every real string is visible.
 #'   \item Treatment unaliased in collaborate -> `high`. A numeric treatment
 #'     (a dose) is aliased like a categorical one.
-#'   \item Categorical covariate with a frequency-1 level in collaborate ->
-#'     `high`.
+#'   \item Categorical or linked covariate with a frequency-1 level in
+#'     collaborate -> `high`. So is one with a level whose rows are all one real
+#'     row listed again: they are equal on every column of the clone, and their
+#'     other covariates and outcomes occur with no other level. Repeated rows
+#'     are missed where those columns do not tell the row apart, as when
+#'     every visit of a patient shows only a town and a sex, and where any
+#'     column differs between the rows, such as a visit number.
+#'   \item Covariate or outcome linked across the tables of a set, which
+#'     [mask_set()] does when `links` names it -> `medium`.
 #'   \item Outcome with exact-match-pct > 1\% in collaborate -> `medium`.
 #'   \item Numeric covariate with exact-match-pct > 5\% in collaborate ->
 #'     `medium`.
@@ -79,17 +90,34 @@
 #'   \item Content column whose `excess_pct` is at least 10 points and four
 #'     binomial standard deviations in collaborate -> `medium`.
 #'   \item Joint match excess of at least 20 points and four permutation
-#'     standard deviations -> `high` (5 points -> `medium`); rare-cross
-#'     excess of at least 3 cells and four standard deviations -> `high`
-#'     (1 cell and three -> `medium`). In collaborate mode these verdicts
-#'     raise `masque_high_leakage` and block package-managed writers; in
-#'     local mode they are reported in the notes and graded `low`.
+#'     standard deviations -> `high` (5 points -> `medium`). `whole_row`
+#'     compares whole rows. It misses pairs and other parts of a real row, and
+#'     whole rows where one value is very common, as with a rare yes. [mask()]
+#'     warns with `masque_real_values` when a clone can hold them.
+#'     Rare-cross excess of at least 3 cells and four standard deviations -> `high`
+#'     (1 cell and three -> `medium`). Two closely related
+#'     measurements recorded to one decimal often reach `high`, because the
+#'     clone repeats more real rows than a fresh sample would: give one the
+#'     action `noise`, use the default mode, or review the clone and pass
+#'     `allow_high = TRUE` to the writer. The chance share of `whole_row` and
+#'     `same_row_joint` ignores the relation between columns, so three or more
+#'     related yes/no columns (0/1), or rating scores stored as numbers, can
+#'     reach `high` with no row copied; six strongly related ones often do. Use the default mode for such a table, or review the clone as
+#'     above. In collaborate mode
+#'     these verdicts raise `masque_high_leakage` and block package-managed
+#'     writers; in local mode they are reported in the notes and graded `low`.
 #'   \item Ignore column retained in local -> `low` (informational).
 #' }
 #'
 #' A column constant within a design unit that was synthesised row by row
 #' (`grain = FALSE`, or a collaborate grain with fewer than five units) carries
-#' a note saying the clone does not keep that grain.
+#' a note saying the clone does not keep that grain. With fewer than five units
+#' and the action `scramble`, the few real values can be read from the clone, and
+#' the column is graded `medium` in collaborate. So is a scrambled column
+#' of decimal numbers that is constant within a design unit and has fewer than
+#' five different values, which show roughly. A few whole numbers over five or
+#' more units show almost exactly and are graded `low`, because codes and scores
+#' repeat by nature.
 #'
 #' The grade of a re-simulated number compares rows. A shift on a design level
 #' of three or four rows, with within-level noise as large as the signal, can
@@ -103,17 +131,19 @@
 #'
 #' @param m A `masque` object from [mask()], or a `masque_set` from
 #'   [mask_set()].
-#' @param original Optional. Required when `m@audit` is NULL (typically
-#'   in local mode). Used to recompute exact-match-pct etc. on demand.
-#'   The original data frame for a `masque`; for a `masque_set`, a named
-#'   list holding the original table of every table in the set.
+#' @param original Optional. The original data frame for a `masque`; for a
+#'   `masque_set`, a named list holding the original table of every table in the
+#'   set. When given, the audit is computed again from it. Without it the
+#'   stored audit is returned. Required for a local-mode clone, which has no
+#'   stored audit. It must be the table the clone was made from, which is not
+#'   checked. The writers use the stored audit.
 #' @param print Logical; if TRUE (default), print a styled report.
 #'
 #' @return The audit data.table, returned invisibly. For a `masque_set`, a
 #'   named list of per-table audit data.tables, printed table by table.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' r$role[r$col == "Species"] <- "covariate"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)
@@ -136,18 +166,18 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
   }
 
   audit <- m@audit
-  if (!is.null(audit)) audit <- data.table::copy(audit)
-  if (is.null(audit)) {
-    if (is.null(original)) {
-      cli::cli_abort(c(
-        paste0(
-          "Audit is not stored on this masque object ",
-          "(local mode does not auto-audit)."
-        ),
-        i = "Supply {.arg original} to recompute."
-      ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
-    }
+  if (!is.null(original)) {
     audit <- .audit_recompute(original, m@synthetic, m@recipe, m@mode)
+  } else if (is.null(audit)) {
+    cli::cli_abort(c(
+      paste0(
+        "Audit is not stored on this masque object ",
+        "(local mode does not auto-audit)."
+      ),
+      i = "Supply {.arg original} to recompute."
+    ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
+  } else {
+    audit <- data.table::copy(audit)
   }
 
   if (isTRUE(print)) .print_audit(audit, m@mode)
@@ -158,16 +188,16 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
 .audit_mask_set <- function(m, original, print) {
   tables <- names(m@synthetic)
   audits <- m@audit
-  if (is.null(audits)) {
-    if (is.null(original)) {
-      cli::cli_abort(c(
-        paste0(
-          "Audits are not stored on this masque_set ",
-          "(local mode does not auto-audit)."
-        ),
-        i = "Supply {.arg original} as a named list of the original tables."
-      ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
-    }
+  if (is.null(audits) && is.null(original)) {
+    cli::cli_abort(c(
+      paste0(
+        "Audits are not stored on this masque_set ",
+        "(local mode does not auto-audit)."
+      ),
+      i = "Supply {.arg original} as a named list of the original tables."
+    ), class = c("masque_audit_missing_refusal", "orchestra_refusal"))
+  }
+  if (!is.null(original)) {
     if (!is.list(original) || is.data.frame(original) ||
       is.null(names(original))) {
       cli::cli_abort(
@@ -232,7 +262,7 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
   cli::cli_h1(if (is.null(table)) {
     sprintf("masque audit (mode = %s)", mode)
   } else {
-    sprintf("masque audit: table %s (mode = %s)", table, mode)
+    sprintf("masque audit: table %s (mode = %s)", .cli_literal(table), mode)
   })
 
   n_high <- sum(audit$leakage_class == "high")
@@ -263,9 +293,9 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
         rows$role[i], rows$col[i], rows$notes[i]
       )
       switch(cls,
-        high   = cli::cli_alert_danger(line),
-        medium = cli::cli_alert_warning(line),
-        low    = cli::cli_alert_info(line)
+        high   = cli::cli_alert_danger(.cli_literal(line)),
+        medium = cli::cli_alert_warning(.cli_literal(line)),
+        low    = cli::cli_alert_info(.cli_literal(line))
       )
     }
   }
@@ -282,9 +312,9 @@ audit_mask <- function(m, original = NULL, print = TRUE) {
         joint$notes[i]
       )
       switch(joint$leakage_class[i],
-        high   = cli::cli_alert_danger(line),
-        medium = cli::cli_alert_warning(line),
-        cli::cli_alert_info(line)
+        high   = cli::cli_alert_danger(.cli_literal(line)),
+        medium = cli::cli_alert_warning(.cli_literal(line)),
+        cli::cli_alert_info(.cli_literal(line))
       )
     }
   }

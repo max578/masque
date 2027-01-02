@@ -169,10 +169,10 @@ local(S7::method(print, .plan_class) <- function(x, ...) {
   cli::cli_h1("masque_plan ({x@vocabulary} vocabulary)")
   tally <- table(factor(
     x@roles$role,
-    levels = c("design", "treatment", "outcome", "covariate", "date", "id", "ignore")
+    levels = .roles_vocab()
   ))
   tally <- tally[tally > 0L]
-  cli::cli_bullets(c(
+  cli::cli_bullets(.cli_literal(c(
     "*" = sprintf(
       "Roles: %s",
       paste(sprintf("%d %s", tally, names(tally)), collapse = ", ")
@@ -183,15 +183,15 @@ local(S7::method(print, .plan_class) <- function(x, ...) {
     "*" = sprintf("Coordinate pairs: %d", length(x@coords)),
     "*" = sprintf("Linked-event specs: %d", length(x@events)),
     "*" = sprintf("Control specs: %d", length(x@controls))
-  ))
+  )))
   for (nm in names(x@controls)) {
     s <- x@controls[[nm]]
     cli::cli_text("{.strong {nm}}")
-    cli::cli_bullets(c(
+    cli::cli_bullets(.cli_literal(c(
       " " = sprintf("on %s, unit %s", .spec_on_line(s), .spec_cols_line(s@unit, "row")),
       " " = sprintf("strata %s", .spec_cols_line(s@strata, "none")),
       " " = sprintf("target %s; replicates: %s", .spec_target_line(s), s@n)
-    ))
+    )))
   }
   invisible(x)
 })
@@ -529,27 +529,15 @@ clone_plan <- function(m) {
 # Offset that roots a drawn effect away from the spec's seed.
 .CONTROL_SALT <- 15485863L
 
-# 256 bits from the operating system, or NULL where neither source exists.
+# 256 bits from the system's cryptographic source.
 .system_entropy <- function() {
-  if (file.exists("/dev/urandom")) {
-    con <- file("/dev/urandom", "rb", raw = TRUE)
-    on.exit(close(con))
-    return(readBin(con, "raw", 32L))
-  }
-  if (requireNamespace("openssl", quietly = TRUE)) {
-    return(openssl::rand_bytes(32L))
-  }
-  NULL
+  openssl::rand_bytes(32L)
 }
 
 # Not from the R stream: a seeded mask() must not determine it. Time, process
 # id and a temporary name can be enumerated, so they do not serve as a key.
 .new_owner_key <- function() {
-  bytes <- .system_entropy()
-  if (is.null(bytes)) {
-    return(character())
-  }
-  paste(as.character(bytes), collapse = "")
+  paste(as.character(.system_entropy()), collapse = "")
 }
 
 # Arguments of controls() from a plan, on either side of the boundary.
@@ -583,11 +571,17 @@ clone_plan <- function(m) {
   } else {
     picked$spec
   }
+  source_roles <- as.data.frame(recipe@roles)
+  df <- .controls_replay_source(df, recipe)
+  if (identical(plan@vocabulary, "source")) {
+    # The plan given to mask() still holds its defaults: fill them as mask() did.
+    source_spec <- .plan_resolve_spec(source_spec, df, source_roles, recipe)
+  }
   .check_spec_as_declared(source_spec, picked$name, recipe)
   draw <- .control_source_draw(.prop_or(recipe, "owner_key", character()), source_spec@seed, seed)
   list(
-    df = .controls_replay_source(df, recipe),
-    roles = as.data.frame(recipe@roles),
+    df = df,
+    roles = source_roles,
     spec = source_spec,
     events = if (is.null(events) && length(recipe@events)) {
       lapply(recipe@events, function(e) list(time = e$time, status = e$status))
@@ -704,7 +698,7 @@ clone_plan <- function(m) {
   }
   if (!length(owner_key)) {
     .control_refuse(
-      "This recipe holds no key: it was masked without a plan, or where no system random source was available. Pass a private `seed`.",
+      "This recipe holds no key: it was masked without a plan, or by masque 0.18.0 or earlier where no system random source was available. Pass a private `seed`.",
       "seed"
     )
   }
@@ -783,6 +777,7 @@ read_plan <- function(path) {
 
 .plan_to_list <- function(plan) {
   r <- plan@roles
+  pii <- r$pii_suspected %||% .is_pii_name(r$col)
   coords <- lapply(plan@coords, function(s) {
     s <- as.list(s)
     if (any(vapply(s, is.function, logical(1L)))) {
@@ -799,7 +794,13 @@ read_plan <- function(path) {
     grain = plan@grain,
     alias_names = as.list(plan@alias_names),
     roles = lapply(seq_len(nrow(r)), function(i) {
-      list(col = r$col[i], role = r$role[i], action = r$action[i], kind = r$kind[i])
+      c(
+        list(col = r$col[i], role = r$role[i], action = r$action[i], kind = r$kind[i]),
+        # The analyst's plan shows an alias, which must not say what it hides.
+        if (identical(plan@vocabulary, "source")) {
+          list(pii_suspected = pii[i])
+        }
+      )
     }),
     coords = coords,
     events = lapply(plan@events, function(e) {
@@ -838,6 +839,10 @@ read_plan <- function(path) {
     role = vapply(x$roles, function(r) as.character(r$role), character(1L)),
     action = vapply(x$roles, function(r) as.character(r$action), character(1L)),
     kind = vapply(x$roles, function(r) as.character(r$kind), character(1L)),
+    # A file from before 0.18.1 holds no flag.
+    pii_suspected = vapply(x$roles, function(r) {
+      isTRUE(r$pii_suspected %||% .is_pii_name(r$col))
+    }, logical(1L)),
     stringsAsFactors = FALSE
   )
   attr(roles, "mode") <- x$mode
@@ -971,6 +976,7 @@ handover <- function(m, dir, name = NULL, overwrite = FALSE, allow_high = FALSE,
   plan <- clone_plan(m)
   r <- plan@roles
   kept <- r$col[r$role == "outcome" & r$action == "keep"]
+  moved <- r$action == "scramble" & r$role != "treatment"
   c(
     "Masked clone for pipeline development",
     "",
@@ -981,7 +987,18 @@ handover <- function(m, dir, name = NULL, overwrite = FALSE, allow_high = FALSE,
     "plan.yaml holds the column roles and any declared controls, in the clone's names.",
     "card.yaml describes the table for downstream tools.",
     "",
-    "Re-simulated columns are draws from a summary of the original; a column with only one observed value is that value.",
+    if (any(r$action == "noise")) {
+      paste0(
+        "Columns with the action noise are random draws that use at most a summary ",
+        "of the original; a column with only one observed value is that value."
+      )
+    },
+    if (any(moved)) {
+      paste0(
+        "Columns with the action scramble hold real values of the original, or numbers ",
+        "close to them, on other rows."
+      )
+    },
     "Do not read an effect or an estimate from this table. Use the clone to write and run a pipeline, not to tune one.",
     if (length(kept)) {
       sprintf("These outcome columns hold real values: %s.", paste(kept, collapse = ", "))

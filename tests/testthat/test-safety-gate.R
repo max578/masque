@@ -12,7 +12,7 @@ high_fixture <- function() {
   )
   r <- propose_roles(df, mode = "local")
   r$role[r$col == "yield"] <- "outcome"
-  r$role[r$col == "contact_email"] <- "covariate"
+  r <- set_role(r, "contact_email", role = "covariate")
   list(df = df, roles = r)
 }
 
@@ -198,7 +198,7 @@ test_that("a joint HIGH finding blocks write_set() and names the check", {
   roles <- list(
     plots = set_role(
       set_role(
-        set_role(propose_roles(tables$plots, mode = "collaborate"), "site",
+        set_role(quiet_detection(propose_roles(tables$plots, mode = "collaborate")), "site",
           role = "design", action = "alias"
         ),
         "gen", role = "treatment"
@@ -207,7 +207,7 @@ test_that("a joint HIGH finding blocks write_set() and names the check", {
     ),
     sites = set_role(
       set_role(
-        set_role(propose_roles(tables$sites, mode = "collaborate"), "site",
+        set_role(quiet_detection(propose_roles(tables$sites, mode = "collaborate")), "site",
           role = "design", action = "alias"
         ),
         "year", role = "design", action = "keep"

@@ -52,7 +52,7 @@ any column is written: a factor's levels are counted, never listed.
 \details{
 The card is computed from the clone alone: \code{\link[=synthetic]{synthetic()}}, the role table
 from \code{\link[=roles]{roles()}}, the mode, the package version and the column names of any
-\code{events} spec given to \code{\link[=mask]{mask()}}. No other part of the private recipe is
+\code{events} or \code{coords} given to \code{\link[=mask]{mask()}}. No other part of the private recipe is
 read, so the card can travel with the clone. On a clone whose column
 names were aliased, the card uses the aliases throughout.
 }
@@ -77,11 +77,12 @@ Every statistic carries a provenance class.
 \item \code{structure}: exact in the clone, so equal to the same statistic on the
 original table. Row and column counts, missing counts and shares, the
 level counts and zero shares of kept and aliased columns and of event
-status columns, the treatment, block and event columns, the
+status columns (all but coordinates displaced by \code{coords}), the treatment, block and event columns, the
 environment count and the event count.
 \item \code{clone_estimate}: re-simulated, so approximate. The level counts and
-zero shares of scrambled columns, including event times, and the
-censored share.
+zero shares of scrambled columns, including event times, the
+censored share, and every count of a coordinate displaced by \code{coords},
+since sites can part and a site that finds no land goes missing.
 \item \code{analyst}: named in this call: the environment, spatial and unit
 columns.
 }
@@ -96,7 +97,7 @@ the same bytes.
 }
 
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Species", role = "treatment", action = "alias")
 r <- set_role(r, "Sepal.Length", role = "outcome")
 m <- mask(iris, r, seed = 1)

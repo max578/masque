@@ -39,22 +39,41 @@ of column names to treat as cross-table links, or \code{FALSE} to disable
 linking entirely (each table masked independently). When \code{NULL}
 (default), links are detected automatically. A character vector
 replaces the automatic links, so a key must be named too, and a noise
-column named there is aliased from its real values instead of drawn.}
+column named there is aliased from its real values instead of drawn. A
+shared column is left out of the automatic links, and dropped, when you
+give it the action \code{drop} or its name suggests personal data. An
+identifier or text key that is only dropped by default is linked and
+coded, so that the tables still join, unless every other table simulates
+it: it then leaves the clone, and a warning says so. A column named here
+stays, as a coded key, also in a table whose roles drop it, with a
+\code{masque_link_overrides_drop} warning. To keep it out of a table, remove it
+from that table first. A
+named column that no two tables can be linked on, because the types differ
+or no value is shared, stops the call with \code{masque_bad_links_refusal}. A
+table left out of a link that the others have is named in a
+\code{masque_table_not_linked} warning.}
 
 \item{mode}{One of \code{"null"}, \code{"local"} or \code{"collaborate"}. When omitted
 and \code{roles} are supplied, inherit their common mode. Tables prepared for
 different modes must be reconciled explicitly. Otherwise default to
-\code{"null"}. In null mode a column drawn as noise is not linked across
-tables unless it is named in \code{links}.}
+\code{"null"}. In null and collaborate mode a categorical covariate is not
+linked across tables unless it is named in \code{links}, and in every mode the
+same holds for a simulated number. See the section on links for the
+warnings.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier bundle; see
+\code{\link[=mask]{mask()}}. Each table draws from a stream of its own derived from it.}
 
 \item{clean}{Hygiene mode passed to \code{\link[=clean_table]{clean_table()}} for every table
 (\code{"auto"}, \code{"report"}, or \code{"off"}).}
 
 \item{alias_names}{Hide column names. \code{FALSE} (default) keeps them;
 \code{TRUE} aliases every non-link column (linked join keys keep their
-names so the synthetic set stays joinable).}
+names so the synthetic set stays joinable). A character vector names the
+columns to alias, in whichever tables have them. Dropped columns are passed
+over. A name that no table has
+stops the call with \code{masque_bad_alias_names_refusal}. A linked key named
+there keeps its name, with a \code{masque_alias_names_linked} warning.}
 
 \item{conditional}{\code{FALSE} (default), \code{TRUE} or \code{"design"}. Passed through to
 each per-table \code{\link[=mask]{mask()}} call: when \code{TRUE}, every table's numeric
@@ -76,7 +95,8 @@ it.}
 \code{"standard"}; passed to each \code{\link[=mask]{mask()}} call.}
 
 \item{quiet}{Logical; suppress the link / hygiene report, including the
-hint that a table looks like documentation.}
+hint that a table looks like documentation. Warnings, including the one
+for a table left out of a link, are still raised.}
 
 \item{sheets}{For an Excel workbook, the sheets to read (default: all);
 passed to \code{\link[=read_set]{read_set()}}.}
@@ -118,6 +138,37 @@ original values map to identical aliases in every table. The aliases
 read \verb{<col>_K001}, \verb{<col>_K002}, ..., assigned at random and, when \code{seed}
 is set, the same for the same seed. Set a linked column's action to
 \code{keep} in its roles table to pass it through unmasked instead.
+
+A numeric outcome or covariate that is simulated is not a link, even when
+two tables hold the same values, as rounded yields do. Name a numeric key in
+\code{links}, or give it the action \code{alias} or \code{keep}, to join on it.
+
+In null and collaborate mode a categorical covariate is not a link either,
+because one code per value would keep its pattern over the rows. To join on
+it, give it the role \code{treatment} or \code{design} if that is what it is, or name
+it in \code{links}. A column named there is coded, not simulated: the clone shows
+which of its rows share a value, and a yes/no outcome can be read from its two
+codes. Name keys only. In those modes \code{\link[=audit_mask]{audit_mask()}} grades a covariate or
+outcome named there \code{medium}, and a covariate \code{high} in a table where a single
+row holds one of its values, as in a lookup table with one row per key. The
+order of the rows of such a table can give the codes back.
+\code{\link[=write_set]{write_set()}} refuses a set with a \code{high} column unless \code{allow_high = TRUE}.
+
+One \code{masque_table_not_linked} warning lists the shared columns that some
+tables are not linked on, and why: the values match no linked table, the type
+differs, or the column is simulated or dropped there. When every table
+simulates the column, it is listed if it holds labels, or whole numbers that
+are unique in one table and pair with another table, as a lookup key does. A
+numeric key that repeats in every table is not listed, and neither is a column
+drawn as noise in every table, the default in null mode.
+}
+
+\section{Coordinates}{
+
+
+\code{mask_set()} has no \code{coords} argument, and it stops when a column named as a
+coordinate would be kept. Drop such columns, as \code{\link[=propose_roles]{propose_roles()}} proposes.
+\code{\link[=mask]{mask()}} can coarsen the positions of one table on its own.
 }
 
 \examples{
@@ -132,7 +183,7 @@ tables <- list(
     rainfall = c(420, 560, 390, 610, 480)
   )
 )
-roles <- lapply(tables, propose_roles, mode = "collaborate")
+roles <- lapply(tables, propose_roles, mode = "collaborate", detect = FALSE)
 roles <- lapply(roles, set_role, "site", action = "alias")
 m <- mask_set(tables, roles = roles, seed = 1, quiet = TRUE)
 synthetic(m)$plots$site

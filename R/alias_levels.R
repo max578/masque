@@ -25,9 +25,9 @@
 #' * The permutation comes from the seeded stream, so `mask(seed = s)`
 #'   reproduces the same map. **Treat the seed as recipe-grade confidential
 #'   material**: published alongside the synthetic it re-opens the inversion
-#'   for anyone who can also reproduce the draw. `mask(seed = NULL)` gives a
-#'   fresh map on every call and is the safer setting where reproducibility
-#'   is not required.
+#'   for anyone who can also reproduce the draw, and an integer seed can be
+#'   found from the synthetic alone. `mask(seed = NULL)` draws a fresh key on
+#'   every call, and the recipe holds it for a replay.
 #' * Randomising the assignment hides the ordering, not the level
 #'   frequencies, which are preserved by design. A vocabulary whose
 #'   frequencies are known and distinct is still matchable one level at a
@@ -61,8 +61,10 @@ alias_levels <- function(x, prefix) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }
     alias_pool <- .alias_pool(prefix, length(lvls))
-    map <- stats::setNames(alias_pool[.alias_order(length(lvls))], lvls)
-    out <- factor(unname(map[as.character(x)]), levels = alias_pool)
+    drawn <- .draw_order(lvls, held = lvls)
+    codes <- alias_pool[.alias_order(length(lvls))]
+    map <- stats::setNames(codes[match(lvls, drawn)], lvls)
+    out <- factor(.map_lookup(map, as.character(x)), levels = alias_pool)
     return(list(x = out, map = map))
   }
   if (is.numeric(x)) {
@@ -70,13 +72,13 @@ alias_levels <- function(x, prefix) {
   }
   if (is.character(x) || is.logical(x)) {
     x_chr <- as.character(x)
-    uvals <- sort(unique(stats::na.omit(x_chr)))
+    uvals <- .draw_order(unique(stats::na.omit(x_chr)))
     if (length(uvals) == 0L) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }
     alias_pool <- .alias_pool(prefix, length(uvals))
     map <- stats::setNames(alias_pool[.alias_order(length(uvals))], uvals)
-    out <- unname(ifelse(is.na(x_chr), NA_character_, map[x_chr]))
+    out <- .map_lookup(map, x_chr)
     return(list(x = out, map = map))
   }
 
@@ -105,23 +107,44 @@ alias_levels <- function(x, prefix) {
   if (n <= 1L) {
     return(seq_len(n))
   }
-  sample.int(n)
+  .draw_perm(n)
 }
 
 is_aliasable_level_vector <- function(x) {
   is.factor(x) || is.character(x) || is.logical(x)
 }
 
-# Exact character key of numeric values: the first form that reads back.
+# Values of a named map for `key`, matched as whole strings. Indexing by name
+# never matches the empty string, so a blank label would come back missing.
+.map_lookup <- function(map, key) {
+  unname(map[match(key, names(map))])
+}
+
+# Exact character key of numeric values: the first form that reads back. A whole
+# number below 1e15 is written out in digits, since as.character() gives
+# "1e+05" for the double 100000 and "100000" for the integer.
 .level_key <- function(x) {
-  if (!is.numeric(x)) {
+  if (!is.numeric(x) || inherits(x, "integer64")) {
     return(as.character(x))
   }
   key <- as.character(x)
+  whole <- is.finite(x) & abs(x) < 1e15 & x == trunc(x)
+  # Adding zero turns -0 into 0.
+  key[whole] <- sprintf("%.0f", x[whole] + 0)
   for (fmt in c("%.16g", "%.17g", "%a")) {
     inexact <- !is.na(x) & suppressWarnings(as.numeric(key)) != x
     if (!any(inexact)) break
     key[inexact] <- sprintf(fmt, x[inexact])
   }
   key
+}
+
+# The map of a numeric column with its keys as .level_key() writes them. A
+# recipe from 0.18.0 or earlier can hold "1e+05". Codes are left as they are.
+.exact_key_map <- function(map) {
+  exact <- function(key) {
+    num <- suppressWarnings(as.numeric(key))
+    ifelse(is.na(num), key, .level_key(num))
+  }
+  stats::setNames(exact(unname(map)), exact(names(map)))
 }

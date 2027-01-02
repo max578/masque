@@ -42,7 +42,7 @@
 #' @return A data.table in the synthetic namespace, ready for the pipeline.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' r$role[r$col == "Species"] <- "covariate"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)
@@ -138,8 +138,10 @@ apply_recipe <- function(original, rec, check_integrity = TRUE) {
 #' error; it is never coerced to `NA`.
 #'
 #' @param x A data frame or an atomic vector to translate from
-#'   synthetic-namespace to original-namespace.
-#' @param rec A `masque_recipe` object.
+#'   synthetic-namespace to original-namespace. With the recipe bundle of a
+#'   set, a named list of tables. A table whose name the bundle does not hold is
+#'   left out, with a `masque_unknown_table` warning.
+#' @param rec A `masque_recipe` object, or the recipe bundle of a set.
 #' @param column Optional column name. Only consulted for atomic
 #'   factor / character `x` when the recipe holds more than one level
 #'   map. Ignored for atomic numeric / logical / Date-like input
@@ -149,7 +151,7 @@ apply_recipe <- function(original, rec, check_integrity = TRUE) {
 #' @return An object of the same type as `x`, in the original namespace.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Species"] <- "treatment"
 #' m <- mask(iris, r, mode = "collaborate", seed = 1)
 #' synth <- synthetic(m)
@@ -190,7 +192,8 @@ unmask <- function(x, rec, column = NULL) {
       out[[col]] <- .apply_level_map_inverse(
         out[[col]], rec@level_maps[[col]],
         col = col,
-        target_class = rec@storage_classes[[col]]
+        target_class = rec@storage_classes[[col]],
+        factor_levels = rec@factor_meta[[col]]$levels
       )
     }
     # Restore the original column names last, after the level maps have
@@ -257,7 +260,8 @@ unmask <- function(x, rec, column = NULL) {
     return(.apply_level_map_inverse(
       x, rec@level_maps[[column]],
       col = column,
-      target_class = rec@storage_classes[[column]]
+      target_class = rec@storage_classes[[column]],
+      factor_levels = rec@factor_meta[[column]]$levels
     ))
   }
 
@@ -297,6 +301,19 @@ unmask <- function(x, rec, column = NULL) {
     )
   }
   shared <- intersect(names(x), names(rec@recipes))
+  nms <- names(x) %||% rep("", length(x))
+  unknown <- nms[!nms %in% shared]
+  if (length(unknown)) {
+    unknown[!nzchar(unknown)] <- "<unnamed>"
+    cli::cli_warn(c(
+      paste0(
+        "{length(unknown)} table{?s} left out, not in the recipe bundle: ",
+        "{.val {unknown}}."
+      ),
+      i = "Tables of the bundle: {.val {names(rec@recipes)}}.",
+      i = "Give a table of results the name of the table it came from."
+    ), class = "masque_unknown_table")
+  }
   out <- lapply(shared, function(nm) unmask(x[[nm]], rec@recipes[[nm]]))
   stats::setNames(out, shared)
 }
@@ -329,7 +346,7 @@ unmask <- function(x, rec, column = NULL) {
         col = col, direction = "forward"
       )
     }
-    new_chr <- ifelse(is.na(val_chr), NA_character_, unname(map[val_chr]))
+    new_chr <- .map_lookup(map, val_chr)
     if (is.factor(val)) {
       factor(new_chr, levels = .clone_levels(map))
     } else {
@@ -337,6 +354,7 @@ unmask <- function(x, rec, column = NULL) {
     }
   } else if (is.numeric(val)) {
     # A numeric treatment: aliases are character, a permutation stays numeric.
+    map <- .exact_key_map(map)
     key <- .level_key(val)
     unmapped <- !is.na(key) & !(key %in% names(map))
     if (any(unmapped)) {
@@ -372,8 +390,10 @@ unmask <- function(x, rec, column = NULL) {
 }
 
 # Internal: synthetic-label -> original-label. Fail-closed (see forward).
+# `target_class` and `factor_levels` are those of the original column.
 .apply_level_map_inverse <- function(val, map, col = NULL,
-                                     target_class = NULL) {
+                                     target_class = NULL,
+                                     factor_levels = NULL) {
   inv <- stats::setNames(names(map), unname(map))
   if (is.factor(val) || is.character(val) || is.logical(val)) {
     val_chr <- as.character(val)
@@ -385,7 +405,7 @@ unmask <- function(x, rec, column = NULL) {
         col = col, direction = "inverse"
       )
     }
-    new_chr <- ifelse(is.na(val_chr), NA_character_, unname(inv[val_chr]))
+    new_chr <- .map_lookup(inv, val_chr)
     if (is_logical_class(target_class)) {
       return(as_logical_labels(new_chr))
     }
@@ -399,11 +419,18 @@ unmask <- function(x, rec, column = NULL) {
       return(num)
     }
     if (is.factor(val)) {
+      if ("ordered" %in% target_class) {
+        # The map of a linked column is in text order, not the factor's own.
+        own <- union(factor_levels, stats::na.omit(new_chr))
+        return(factor(new_chr, levels = own, ordered = TRUE))
+      }
       factor(new_chr, levels = unname(inv))
     } else {
       new_chr
     }
   } else if (is.numeric(val)) {
+    map <- .exact_key_map(map)
+    inv <- stats::setNames(names(map), unname(map))
     key <- .level_key(val)
     unmapped <- !is.na(key) & !(key %in% names(inv))
     if (any(unmapped)) {

@@ -22,7 +22,13 @@ test_that("masque() dispatches a named list to the set path", {
     b = data.frame(gen = c("x", "y", "x", "y", "x"), w = c(1, 2, 4, 3, 5),
       stringsAsFactors = FALSE)
   )
-  m <- masque(tabs, mode = "collaborate", seed = 1, ask = FALSE, quiet = TRUE)
+  # `gen` is not confirmed as the treatment, so the tables are not linked.
+  expect_warning(
+    m <- quiet_detection(
+      masque(tabs, mode = "collaborate", seed = 1, ask = FALSE, quiet = TRUE)
+    ),
+    "\"gen\" is not linked", class = "masque_table_not_linked"
+  )
   expect_true(S7::S7_inherits(m, masque_set))
   expect_equal(length(synthetic(m)), 2L)
 })
@@ -69,9 +75,9 @@ test_that("masque() writes a set to a folder", {
   )
   d <- withr::local_tempdir()
   out <- file.path(d, "masked_set")
-  masque(tabs, mode = "collaborate", seed = 1, out = out,
-    ask = FALSE, quiet = TRUE
-  )
+  quiet_detection(masque(tabs, mode = "collaborate", links = FALSE, seed = 1,
+    out = out, ask = FALSE, quiet = TRUE
+  ))
   expect_setequal(list.files(out), c("a.csv", "b.csv"))
 })
 
@@ -90,7 +96,9 @@ test_that("masque() result round-trips like the lower-level verbs", {
       stringsAsFactors = FALSE
     )
   )
-  m <- masque(tabs, mode = "collaborate", seed = 1, ask = FALSE, quiet = TRUE)
+  roles <- quiet_detection(lapply(tabs, propose_roles, mode = "collaborate"))
+  roles <- lapply(roles, set_role, "gen", role = "treatment")
+  m <- masque(tabs, roles = roles, seed = 1, ask = FALSE, quiet = TRUE)
   back <- unmask(synthetic(m), recipe(m))
   expect_equal(as.character(back$trials$gen), tabs$trials$gen)
 })

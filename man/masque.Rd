@@ -41,14 +41,15 @@ an \code{.xlsx} workbook. When \code{NULL} (default) nothing is written.}
 \code{"null"} keeps the design and the missing-value pattern, codes the labels
 and draws every outcome and covariate independently. \code{"local"} makes an
 owner-only development copy that keeps structure (real labels may
-remain); \code{"collaborate"} keeps structure in a copy meant to be shared,
+remain); \code{"collaborate"} keeps structure in a copy for a trusted partner,
 with labels aliased, numbers jittered, free text dropped and the
 leakage audit run. When omitted and \code{roles}
 are supplied, the mode the roles were proposed for is used, exactly as
 in \code{\link[=mask]{mask()}} and \code{\link[=mask_set]{mask_set()}}; with no \code{roles}, the proposal is made for
 \code{"null"}. The \code{noise} argument of \code{\link[=mask]{mask()}} passes through \code{...}.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier recipe; see
+\code{\link[=mask]{mask()}}.}
 
 \item{clean}{Hygiene mode passed to \code{\link[=clean_table]{clean_table()}} (\code{"auto"},
 \code{"report"}, \code{"off"}).}
@@ -69,7 +70,8 @@ or \code{"levels"}; passed through to \code{\link[=mask]{mask()}} / \code{\link[
 supplied. Defaults to \code{\link[=interactive]{interactive()}}. Set \code{FALSE} to proceed with
 the proposed plan without prompting.}
 
-\item{overwrite}{Passed to the writer when \code{out} is set.}
+\item{overwrite}{Passed to the writer when \code{out} is set. In a folder, files
+that the set does not write stay, as in \code{\link[=write_set]{write_set()}}.}
 
 \item{quiet}{Suppress progress messages. Warnings - including the
 HIGH-leakage finding - are never suppressed.}
@@ -146,7 +148,7 @@ with \code{\link[=save_recipe]{save_recipe()}}.
 
 \examples{
 # Scripted single-table use (no prompt because roles are supplied):
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Sepal.Length", role = "outcome")
 m <- masque(iris, roles = r, seed = 1, ask = FALSE, quiet = TRUE)
 head(synthetic(m))

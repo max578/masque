@@ -53,13 +53,14 @@
 #'   `"null"` keeps the design and the missing-value pattern, codes the labels
 #'   and draws every outcome and covariate independently. `"local"` makes an
 #'   owner-only development copy that keeps structure (real labels may
-#'   remain); `"collaborate"` keeps structure in a copy meant to be shared,
+#'   remain); `"collaborate"` keeps structure in a copy for a trusted partner,
 #'   with labels aliased, numbers jittered, free text dropped and the
 #'   leakage audit run. When omitted and `roles`
 #'   are supplied, the mode the roles were proposed for is used, exactly as
 #'   in [mask()] and [mask_set()]; with no `roles`, the proposal is made for
 #'   `"null"`. The `noise` argument of [mask()] passes through `...`.
-#' @param seed Optional integer for reproducibility.
+#' @param seed `NULL` (default), an integer, or the key of an earlier recipe; see
+#'   [mask()].
 #' @param clean Hygiene mode passed to [clean_table()] (`"auto"`,
 #'   `"report"`, `"off"`).
 #' @param alias_names Hide column names; see [mask()] / [mask_set()].
@@ -74,7 +75,8 @@
 #' @param ask Whether to pause for interactive review when `roles` is not
 #'   supplied. Defaults to [interactive()]. Set `FALSE` to proceed with
 #'   the proposed plan without prompting.
-#' @param overwrite Passed to the writer when `out` is set.
+#' @param overwrite Passed to the writer when `out` is set. In a folder, files
+#'   that the set does not write stay, as in [write_set()].
 #' @param quiet Suppress progress messages. Warnings - including the
 #'   HIGH-leakage finding - are never suppressed.
 #' @param allow_high Logical (default `FALSE`). When `out` is set and
@@ -99,7 +101,7 @@
 #'
 #' @examples
 #' # Scripted single-table use (no prompt because roles are supplied):
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' m <- masque(iris, roles = r, seed = 1, ask = FALSE, quiet = TRUE)
 #' head(synthetic(m))
@@ -223,15 +225,19 @@ masque <- function(input,
     split <- .split_conformance(input)
     tables <- read_set(split$input, sheets = sheets)
     to_mask <- setdiff(names(tables), info)
-    roles <- lapply(to_mask, function(nm) {
-      cl <- withCallingHandlers(
-        clean_table(tables[[nm]], clean = clean, quiet = TRUE),
+    cleaned <- lapply(tables[to_mask], function(tab) {
+      withCallingHandlers(
+        clean_table(tab, clean = clean, quiet = TRUE),
         masque_name_repaired = function(w) invokeRestart("muffleWarning")
       )
-      r <- propose_roles(cl$data, mode = mode %||% "null", detect = detect)
-      .masque_review(r, ask, quiet, label = nm)
     })
-    names(roles) <- to_mask
+    roles <- .propose_set_roles(
+      lapply(cleaned, `[[`, "data"), lapply(cleaned, `[[`, "name_map"),
+      mode %||% "null", detect
+    )
+    roles[] <- lapply(to_mask, function(nm) {
+      .masque_review(roles[[nm]], ask, quiet, label = nm)
+    })
     tables[names(split$conformed)] <- split$conformed
     # Read once: the tables go on, not the path.
     input <- tables
@@ -269,7 +275,7 @@ masque <- function(input,
   } else {
     sprintf("Proposed masking plan - table '%s'", label)
   }
-  cli::cli_h2(hdr)
+  cli::cli_h2(.cli_literal(hdr))
   cli::cli_verbatim(utils::capture.output(print(roles[, intersect(
     c("col", "role", "action", "kind"), names(roles)
   )])))
@@ -310,7 +316,7 @@ masque <- function(input,
     return(.masque_edit_console(roles))
   }
   # Preserve the provenance attributes utils::edit() drops.
-  for (a in c("mode", "proposed_actions", "design")) {
+  for (a in .ROLES_PROVENANCE) {
     if (is.null(attr(edited, a))) attr(edited, a) <- attr(roles, a)
   }
   data.table::as.data.table(edited)
@@ -486,9 +492,7 @@ masque <- function(input,
     cli::cli_alert_danger(
       "BLOCKED: unresolved HIGH leakage on {flagged}."
     )
-    cli::cli_alert_info(
-      "Next: re-role, alias, or drop each flagged column, then mask again."
-    )
+    cli::cli_alert_info(.high_remedy(m))
     return(invisible(m))
   }
 

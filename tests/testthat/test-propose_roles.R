@@ -214,49 +214,27 @@ test_that("freq_or_range is informative", {
   expect_match(r$freq_or_range[r$col == "x_date"], "2026-01-01")
 })
 
-# Real MET fixtures (.fst files in MASQUE_MET_FIXTURE_DIR; skipped under R CMD check)
-
-test_that("propose_roles handles MET tab_04 (skip if .fst fixture absent)", {
-  skip_on_cran()
-  skip_if_not_installed("fst")
-  fpath <- file.path(Sys.getenv("MASQUE_MET_FIXTURE_DIR", "."), "fst_00_dataset_tab_04.fst")
-  skip_if_not(
-    file.exists(fpath),
-    sprintf("Local-only MET fixture not at %s", fpath)
-  )
-
-  df <- fst::read_fst(fpath, as.data.table = FALSE)
+test_that("propose_roles handles a trial workbook with personal columns", {
+  df <- met_workbook_fixture()
   r <- propose_roles(df, mode = "local")
 
   expect_equal(nrow(r), ncol(df))
-  expect_true("design" %in% r$role)
-  expect_true("treatment" %in% r$role)
   expect_true(any(r$pii_suspected))
-  expect_equal(r$action[r$col == "M_CONTACT"], "drop")
-  expect_true(r$pii_suspected[r$col == "M_CONTACT"])
-  expect_equal(r$action[r$col == "M_GPS_S"], "drop")
-  expect_true(r$pii_suspected[r$col == "M_GPS_S"])
+  for (cl in c("Trial_Contact", "Trial_GPS_S")) {
+    expect_equal(r$action[r$col == cl], "drop", info = cl)
+    expect_true(r$pii_suspected[r$col == cl], info = cl)
+  }
   expect_equal(r$role[r$col == "Sowing_Date"], "date")
   expect_equal(r$role[r$col == "Rep"], "design")
   expect_equal(r$role[r$col == "Row"], "design")
   expect_equal(r$role[r$col == "Genotype"], "treatment")
 })
 
-test_that("propose_roles handles MET tab_07 (skip if .fst fixture absent)", {
-  skip_on_cran()
-  skip_if_not_installed("fst")
-  fpath <- file.path(Sys.getenv("MASQUE_MET_FIXTURE_DIR", "."), "fst_00_dataset_tab_07.fst")
-  skip_if_not(
-    file.exists(fpath),
-    sprintf("Local-only MET fixture not at %s", fpath)
-  )
-
-  df <- fst::read_fst(fpath, as.data.table = FALSE)
+test_that("propose_roles reads upper-case trial headers", {
+  df <- met_upper_case_fixture()
   r <- propose_roles(df, mode = "local")
 
   expect_equal(nrow(r), ncol(df))
-  expect_true("design" %in% r$role)
-  expect_true("treatment" %in% r$role)
   expect_equal(r$role[r$col == "VARIETY"], "treatment")
   expect_equal(r$role[r$col == "REP"], "design")
   expect_equal(r$role[r$col == "SITE"], "design")

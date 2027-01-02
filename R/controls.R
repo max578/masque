@@ -534,9 +534,11 @@ control_table <- function(ctl, kind = c("null", "negative", "positive"), i = 1L)
   invisible(NULL)
 }
 
-# The levels of `on` as character, in sorted order.
+# The levels of `on` as character: numbers in their order, labels in C order,
+# since a factor may hold the order of the session that made it.
 .control_levels <- function(x) {
-  .level_key(sort(unique(x[!is.na(x)])))
+  if (is.factor(x)) x <- as.character(x)
+  .level_key(sort(unique(x[!is.na(x)]), method = "radix"))
 }
 
 # Share of strata in which `on` holds at most one distinct value.
@@ -561,6 +563,10 @@ control_table <- function(ctl, kind = c("null", "negative", "positive"), i = 1L)
     draw <- with_rng_state(root, stats::rnorm(length(levels), 0, effect$sd))
     return(stats::setNames(draw, levels))
   }
+  # A level of 100000 may be named "1e+05".
+  exact <- .level_key(suppressWarnings(as.numeric(names(effect))))
+  renamed <- !names(effect) %in% levels & exact %in% levels
+  names(effect)[renamed] <- exact[renamed]
   unknown <- setdiff(names(effect), levels)
   if (length(unknown)) {
     .control_refuse(
@@ -834,7 +840,7 @@ control_table <- function(ctl, kind = c("null", "negative", "positive"), i = 1L)
 local(S7::method(print, masque_controls) <- function(x, ...) {
   spec <- x@spec
   cli::cli_h1("masque_controls")
-  cli::cli_bullets(c(
+  cli::cli_bullets(.cli_literal(c(
     "*" = sprintf(
       "Table: %d rows, %d columns; %d analysed column%s",
       nrow(x@table), ncol(x@table), length(x@analysed),
@@ -852,7 +858,7 @@ local(S7::method(print, masque_controls) <- function(x, ...) {
       spec@n, if (is.null(spec@target)) 0L else spec@n
     ),
     "*" = if (length(x@key)) "Draw: a private key" else "Seeds: present"
-  ))
+  )))
   if (nrow(x@truth)) {
     cli::cli_h2("Planted truth (positive minus negative, per level of on)")
     print(x@truth[, c(
@@ -862,7 +868,9 @@ local(S7::method(print, masque_controls) <- function(x, ...) {
   }
   if (length(x@notes)) {
     cli::cli_h2("Notes")
-    cli::cli_bullets(stats::setNames(x@notes, rep("!", length(x@notes))))
+    cli::cli_bullets(.cli_literal(
+      stats::setNames(x@notes, rep("!", length(x@notes)))
+    ))
   }
   invisible(x)
 })

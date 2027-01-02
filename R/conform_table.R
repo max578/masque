@@ -49,8 +49,10 @@
 #'   refused and reported.
 #' @param types One of `"report"` (default), `"auto"` or `"off"`. Governs
 #'   storage format: a low-cardinality character column becomes a factor, a
-#'   fully numeric character column becomes numeric, and a fully ISO-8601
-#'   character column becomes a `Date`.
+#'   fully numeric character column becomes numeric, and a character column of
+#'   plain dates, such as `"2024-05-01"`, becomes a `Date`. A timestamp such as
+#'   `"2024-05-01 08:10"` is not a plain date. Convert it with [as.POSIXct()]
+#'   to have it masked as a date.
 #' @param max_levels Cardinality at or below which a character column is
 #'   treated as categorical. Default `20`.
 #' @param clean Passed to [clean_table()], which always runs first. Default
@@ -379,7 +381,9 @@ MIN_EDIT_NCHAR <- 4L   # below this, a one-character difference means nothing
     }
 
     dt <- suppressWarnings(as.Date(ok, format = "%Y-%m-%d"))
-    if (!anyNA(dt)) {
+    # as.Date() also reads the date of a timestamp and drops the rest.
+    plain <- grepl("^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$", ok)
+    if (!anyNA(dt) && all(plain)) {
       rows[[length(rows) + 1L]] <- data.frame(
         col = nm, from = "character", to = "Date",
         applied = identical(mode, "auto"),
@@ -542,4 +546,7 @@ MIN_EDIT_NCHAR <- 4L   # below this, a one-character difference means nothing
 }
 
 # Data text shown through cli: braces are literal, never glue expressions.
-.cli_literal <- function(x) gsub("([{}])", "\\1\\1", x)
+# Names stay, since cli reads the bullet type from them.
+.cli_literal <- function(x) {
+  stats::setNames(gsub("([{}])", "\\1\\1", x), names(x))
+}

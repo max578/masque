@@ -22,6 +22,9 @@ masque_recipe <- S7::new_class(
       class   = S7::new_union(S7::class_integer, NULL),
       default = NULL
     ),
+    # The 256-bit key of a clone made without an integer seed; `seed` is then
+    # NULL. Absent before 0.18.1.
+    key = S7::new_property(class = S7::class_character, default = character()),
     roles = S7::class_data.frame,
     conditional = S7::new_property(
       class   = S7::class_logical, default = FALSE
@@ -141,7 +144,7 @@ masque_obj <- S7::new_class(
 #' @return For a `masque`, a data.table (the synthetic table); for a
 #'   `masque_set`, a named list of synthetic tables.
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' m <- mask(iris, r, seed = 1)
 #' head(synthetic(m))
@@ -174,7 +177,7 @@ synthetic <- function(m) {
 #'   [mask_set()].
 #' @return A `masque_recipe`, or for a set a `masque_recipe_set` bundle.
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r$role[r$col == "Sepal.Length"] <- "outcome"
 #' m <- mask(iris, r, seed = 1)
 #' recipe(m)

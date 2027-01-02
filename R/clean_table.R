@@ -192,7 +192,7 @@ print.masque_cleaning <- function(x, ...) {
   if (is.factor(x)) {
     lv <- levels(x)
     lv_trim <- trimws(lv)
-    changed <- lv != lv_trim
+    changed <- !is.na(lv) & lv != lv_trim
     if (!any(changed)) {
       return(list(x = x, map = stats::setNames(character(), character())))
     }
@@ -297,7 +297,8 @@ print.masque_cleaning <- function(x, ...) {
     return(df)
   }
   name_map <- cleaning$name_map
-  level_fixes <- cleaning$level_fixes
+  # clean = "report" records the labels it would trim and trims none.
+  level_fixes <- if (!identical(cleaning$mode, "report")) cleaning$level_fixes
 
   # `original` still has the uncleaned names, so trim through `name_map`.
   for (clean_nm in names(level_fixes)) {
@@ -330,7 +331,7 @@ trimws_keep_class <- function(x) {
 }
 
 # Remap a roles table's `col` column through a name map (original ->
-# clean). Preserves all attributes (mode, proposed_actions, design).
+# clean), and the attributes that name columns with it. Preserves the others.
 .remap_roles_cols <- function(roles, name_map) {
   if (!length(name_map) || !("col" %in% names(roles))) {
     return(roles)
@@ -347,6 +348,13 @@ trimws_keep_class <- function(x) {
     nm[o] <- unname(name_map)[h[o]]
     names(pa) <- nm
     attr(roles, "proposed_actions") <- pa
+  }
+  detected <- attr(roles, "detected_roles")
+  if (!is.null(detected)) {
+    h <- match(detected$col, names(name_map))
+    o <- !is.na(h)
+    detected$col[o] <- unname(name_map)[h[o]]
+    attr(roles, "detected_roles") <- detected
   }
   roles
 }

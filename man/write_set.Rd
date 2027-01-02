@@ -15,11 +15,15 @@ treated as a folder, created if necessary, and receives one
 \verb{<table>.csv} per table.}
 
 \item{overwrite}{Logical. When \code{FALSE} (default), writing over an
-existing file or a non-empty folder errors.}
+existing workbook, or into a folder that holds CSV files, errors. \code{TRUE}
+replaces the workbook, or the files of the same name. Other CSV files in
+the folder are never deleted. A \code{masque_files_left} warning names them, so
+that an original table or an older clone is not shared by mistake.}
 
 \item{allow_high}{Logical (default \code{FALSE}). Override the HIGH-leakage
 write refusal after your own review; the override is raised as a
-\code{masque_high_override} warning.}
+\code{masque_high_override} warning. It is not recorded on the recipe, so
+keep your own note of it.}
 }
 \value{
 \code{path}, invisibly.
@@ -35,7 +39,8 @@ at the same security class as the original data.
 \details{
 In collaborate mode the mask-time audit gates the write: unresolved
 HIGH leakage findings refuse the write (nothing is written) until the
-flagged columns are re-roled, aliased, or dropped - or the refusal is
+flagged columns are dropped or given an action that clears the finding, which
+the message names - or the refusal is
 explicitly overridden with \code{allow_high = TRUE}, which raises a
 \code{masque_high_override} warning so the exception stays visible.
 }

@@ -21,8 +21,8 @@ an eleven-point summary: its 1st percentile, deciles and 99th percentile.
 The experimental design and the pattern of
 missing values are kept exactly, and category labels are replaced by codes.
 When the code needs correlations between columns, use
-`mode = "collaborate"`, or `mode = "local"` if the copy will not leave the
-data owner. Treatment effects can also be mimicked by setting
+`mode = "collaborate"` for a partner you trust with real values, or
+`mode = "local"` if the copy will not leave the data owner. Treatment effects can also be mimicked by setting
 `conditional = TRUE`. Each step discloses more about the real data, and
 masque gives no formal privacy guarantee.
 
@@ -37,13 +37,20 @@ introduces the package, with the R code and the formulas.
 The [changelog](https://max578.github.io/masque/news/index.html) lists
 what changed in each release.
 
-Every table masque returns is a `data.table`.
+masque returns its tables as `data.table`s. `jitter_coordinates()` and
+`synthesise_geospatial()` return the class of table they are given.
 
 ---
 
 ## Installation
 
-Pre-built binaries from r-universe:
+From CRAN:
+
+```r
+install.packages("masque")
+```
+
+The development version, as pre-built binaries from r-universe:
 
 ```r
 install.packages(
@@ -70,11 +77,14 @@ library(masque)
 f  <- system.file("extdata", "john_alpha.csv", package = "masque")
 df <- read.csv(f, stringsAsFactors = TRUE)
 
-# One guided call: read -> propose roles -> (review) -> mask -> audit.
-# In an interactive session it pauses to let you review the plan;
-# ask = FALSE skips the pause. The default copy keeps the design and the
-# missing values; every other value is drawn independently.
-m <- masque(df, seed = 1L)
+# Propose a role and an action for each column. The warning asks you to
+# confirm that `gen`, the genotype, is the treatment.
+roles <- propose_roles(df)
+roles <- set_role(roles, "gen", role = "treatment")
+
+# Mask and audit. The default copy keeps the design and the missing values,
+# replaces labels with codes and draws all other values independently.
+m <- masque(df, roles = roles)
 
 synth <- synthetic(m)   # hand this to the analyst
 rec   <- recipe(m)      # keep this private
@@ -155,12 +165,16 @@ before using it.
   - `collaborate` keeps the correlations, replaces treatment and category
     labels with codes (numeric treatment levels included), adds small
     random noise within each value's measurement resolution, and runs the
-    leakage audit.
+    leakage audit. Its numbers are real values or close to them, and its
+    dates are real ones in a new order. Closely related columns can show pairs
+    that belong to one real row, which the audit does not check. Use the
+    default mode for a clone you will share.
 - In the null and collaborate modes, columns that look like identifiers or
   free text are dropped. They are found by name (such as `id`, `email` or
   `farmer`) or by mostly distinct character values, so a numeric identifier
-  with an ordinary name can pass: review the proposed roles. A column that
-  would be resampled from a table of fewer than five rows is refused.
+  with an ordinary name, or a comment column that is mostly empty, can pass:
+  review the proposed roles. A column that would be resampled from fewer than
+  five rows is refused.
 - The leakage audit compares the copy with the original, column by column
   and for the table as a whole. A HIGH finding raises a warning and blocks
   masque's own writers until it is resolved or overridden.
@@ -175,12 +189,12 @@ before using it.
   tests this on eight field designs.
 - Records every translation (column names, factor levels) in a private
   `recipe`. The recipe holds the real labels, the original column names and
-  the seed, so together with the synthetic it undoes every alias. Keep it
+  the seed or key, so together with the synthetic it undoes every alias. Keep it
   with the original data and never send it with the synthetic.
 - Audits its own output (`audit_mask()`), raises HIGH findings as classed
   warnings the guided flow never silences, and refuses package-managed writes
-  while a HIGH finding stands (an explicit `allow_high = TRUE` override is
-  available, warned and recorded in the recipe).
+  while a HIGH finding stands. An explicit `allow_high = TRUE` overrides the
+  refusal with a warning, and `masque(out = )` also records it in the recipe.
 
 **What `masque` does not do**
 
@@ -213,11 +227,15 @@ crosses the trust boundary.
   microdata for public- and scientific-use files and estimates
   disclosure risk.
 
-Both produce data meant to be analysed in place of the original. masque
-produces a development copy: analysts write code on it and the data owner
-runs that code on the real data through the private recipe. It keeps the
-experimental design (treatments, blocks, plots), and a conditional clone
-(`conditional = TRUE`) also keeps the treatment means of the outcome.
+synthpop, like masque, provides test data: analysts develop code on the
+synthetic copy, and the final analysis runs on the original. sdcMicro
+produces files that are released for analysis. masque is made for designed
+experiments. It keeps the design (treatments, blocks, plots) exactly and
+replaces its labels with codes, and by default it draws every other column
+independently. Its private recipe codes the real table in the same way, so
+the finished code runs on it, and turns the codes in the results back into
+the real labels. A conditional clone (`conditional = TRUE`) also keeps the
+treatment means of the outcome.
 Every column's role and action is checked against a fixed vocabulary
 before anything is masked.
 
@@ -234,6 +252,9 @@ Articles, in reading order:
    what a clone protects, the three modes, and the depth controls.
 4. [What a conditional clone keeps of the design](https://max578.github.io/masque/articles/design_preservation.html):
    eight classic field designs tested against one pass rule.
+5. [Known-truth controls](https://max578.github.io/masque/articles/controls.html):
+   datasets in which the answer is known, to check a pipeline before it meets
+   the real data.
 
 The [function reference](https://max578.github.io/masque/reference/index.html)
 documents every exported function. Also on the site:
@@ -259,7 +280,7 @@ before opening a pull request.
 citation("masque")
 ```
 
-The package also ships a `CITATION.cff` file.
+The GitHub repository also has a `CITATION.cff` file.
 
 ---
 

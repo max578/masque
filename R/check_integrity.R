@@ -16,7 +16,7 @@
     ))
     return(invisible(TRUE))
   }
-  actual <- digest::digest(is.na(original), algo = "sha256")
+  actual <- .na_fingerprint(original)
   if (!identical(expected, actual)) {
     cli::cli_abort(c(
       paste0(
@@ -50,6 +50,14 @@
     ), class = c("masque_integrity_refusal", "orchestra_refusal"))
   }
   invisible(TRUE)
+}
+
+# A digest of the missing cells. mask() works on a table without row names, so
+# they are left out here too.
+.na_fingerprint <- function(df) {
+  gaps <- is.na(df)
+  rownames(gaps) <- NULL
+  digest::digest(gaps, algo = "sha256")
 }
 
 # What the recipe records of the values: two weighted sums per numeric column

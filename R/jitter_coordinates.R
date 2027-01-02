@@ -12,8 +12,8 @@
 #' of points can move much further than intended.
 #'
 #' The displacement is computed in kilometres and converted to degrees with a
-#' `cos(latitude)` correction on longitude, so the true ground distance matches
-#' the requested magnitude at any latitude. Each candidate is checked against a
+#' `cos(latitude)` correction on longitude, so the ground distance stays close
+#' to the requested magnitude at any latitude. Each candidate is checked against a
 #' land mask and re-drawn until it falls on land, so a coastal point is never
 #' pushed offshore. The original NA pattern is preserved cell-by-cell and the
 #' two axes stay paired (if either coordinate is missing, both are set to NA).
@@ -28,13 +28,18 @@
 #' identified:
 #'
 #' - `by = NULL` (default) treats rows that share an input coordinate pair, to
-#'   nine decimal places, as one site. This needs no user action and cannot alter genuinely
-#'   point-level data, where every input pair is already distinct.
+#'   nine decimal places, as one site. This needs no user action. Points
+#'   recorded separately within one field each count as a site, so each moves on
+#'   its own and their mean stays close to the middle of the field. Name the
+#'   field in `by` to move them together.
 #' - `by = c("trial")` (one or more column names) treats rows sharing those
 #'   values as one site, for the case where a site's recorded coordinates differ
 #'   slightly between rows. Where such a group holds more than one distinct
 #'   input coordinate, the group's row-weighted centroid is used and the
-#'   consolidation is reported.
+#'   consolidation is reported. Where one recorded position falls in more than
+#'   one group, for example with `by = "plot"` or one position repeated over
+#'   years, the groups move on their own and their mean lies near the position.
+#'   A `masque_geo_ungrouped` warning then says so.
 #' - `by = FALSE` displaces every row independently, as versions before 0.10.0
 #'   did, and warns if the input carries repeated coordinate pairs. The draw
 #'   follows the row's position, so shuffled rows move differently.
@@ -89,7 +94,9 @@
 #' physical place at one time**. For a multi-year trial series that is location
 #' by year, not location alone: trials at one named location in different
 #' seasons usually sit in different paddocks, and one displacement for all of
-#' them would misplace every season but one.
+#' them would misplace every season but one. Where the table gives one position
+#' for all the seasons of a location, use the location, since the seasons would
+#' otherwise average back to it.
 #'
 #' @section Choosing the magnitude:
 #'
@@ -107,7 +114,9 @@
 #'
 #' @param df A data frame containing the coordinate columns.
 #' @param lat_col,lon_col Column names of the latitude and longitude (numeric,
-#'   in decimal degrees).
+#'   in decimal degrees). A latitude beyond 90 or a longitude beyond 180, as in
+#'   eastings and northings in metres, is refused with
+#'   `masque_bad_coords_refusal`: convert them to degrees first.
 #' @param by How rows are grouped into sites. `NULL` (default) groups rows that
 #'   share an identical input coordinate pair. A character vector names one or
 #'   more columns of `df` whose values identify a site. `FALSE` displaces every
@@ -115,22 +124,27 @@
 #' @param method `"donut"` (default) or `"gaussian"`.
 #' @param min_km,max_km Inner and outer radii of the donut, in kilometres
 #'   (used when `method = "donut"`). Every site moves at least `min_km` and at
-#'   most `max_km`.
+#'   most `max_km`, computed on a sphere. On the ellipsoid of the Earth the
+#'   distance is within 1 per cent of that, up to 80 degrees of latitude and for
+#'   radii up to 20 km. Near the equator a site can move 0.7 per cent less than
+#'   `min_km`.
 #' @param sd_km Per-axis standard deviation in kilometres (used when
 #'   `method = "gaussian"`).
 #' @param on_land Controls the land constraint. `TRUE` (default) rejects any
 #'   displacement that lands in the sea, using [maps::map.where()] (requires the
 #'   `maps` package). A function `function(lon, lat)` returning a logical vector
 #'   supplies your own test (for example an `sf`-based high-resolution
-#'   coastline). `FALSE` applies no constraint. The test conditions the annulus:
+#'   coastline). `FALSE` applies no constraint. Any other value is refused. The test conditions the annulus:
 #'   near a coast the accepted directions are the ones on land, so the mean
 #'   displacement points inland and the median distance can move by kilometres,
 #'   while no point falls inside `min_km`. A site that cannot reach land is
 #'   missing.
-#' @param max_tries Maximum re-draws per site before giving up. Default `100`.
+#' @param max_tries Maximum re-draws per site before giving up. Default `100`,
+#'   which is also what `coords` in [mask()] uses.
 #'   A site that cannot be placed on land is set to `NA` on both axes, with a
 #'   warning: masque never emits the true coordinate as though it were masked.
-#' @param seed Optional integer seed for reproducibility. The caller's RNG state
+#' @param seed Optional integer seed for reproducibility. With `NULL` (default)
+#'   every call moves the points differently. The caller's RNG state
 #'   is preserved. Several published jitters of the same point average toward
 #'   it: keep the seed (a [mask()] recipe records it) and do not publish more
 #'   than one jittered release of the same sites.
@@ -138,7 +152,7 @@
 #'   `nrow(df)`, used by [mask()] to group by the *original* table's site
 #'   structure. Takes precedence over `by`. Not for direct use.
 #'
-#' @return `df`, with `lat_col` and `lon_col` overwritten by the jittered
+#' @return `df`, in the class it was given, with `lat_col` and `lon_col` overwritten by the jittered
 #'   coordinates (rounded to five decimal places, about one metre).
 #'
 #' @references
@@ -213,16 +227,26 @@ jitter_coordinates <- function(df, lat_col, lon_col,
   if (method == "gaussian" && sd_km <= 0) {
     cli::cli_abort("`sd_km` must be positive.")
   }
+  if (any(abs(df[[lat_col]]) > 90, na.rm = TRUE) ||
+    any(abs(df[[lon_col]]) > 180, na.rm = TRUE)) {
+    cli::cli_abort(c(
+      paste0(
+        "{.field {lat_col}} and {.field {lon_col}} are not a latitude and a ",
+        "longitude in decimal degrees."
+      ),
+      x = paste0(
+        "A latitude lies between -90 and 90 and a longitude between -180 ",
+        "and 180."
+      ),
+      i = "Convert map coordinates in metres to degrees first, or drop them."
+    ), class = c("masque_bad_coords_refusal", "orchestra_refusal"))
+  }
   grouping <- .resolve_coord_grouping(by, .group, df)
 
   land_fn <- .resolve_land_fn(on_land)
 
   withr::local_preserve_seed()
-  root <- if (is.null(seed)) {
-    sample.int(.Machine$integer.max, 1L)
-  } else {
-    as.integer(.check_seed(seed))
-  }
+  root <- .resolve_seed(seed)
 
   lat <- df[[lat_col]]
   lon <- df[[lon_col]]
@@ -275,6 +299,24 @@ jitter_coordinates <- function(df, lat_col, lon_col,
         "together, or name the site columns with {.arg by}."
       )
     ), class = "masque_geo_ungrouped")
+  }
+
+  if (identical(grouping$mode, "column")) {
+    groups_at <- unique(data.frame(p = pair_key, g = site_key))$p
+    n_split <- length(unique(groups_at[duplicated(groups_at)]))
+    if (n_split) {
+      cli::cli_warn(c(
+        paste0(
+          "{n_split} recorded position{?s} fall{?s/} in more than one group ",
+          "of {.arg by}."
+        ),
+        x = paste0(
+          "Each group is displaced on its own, so the real position can be ",
+          "recovered by averaging the groups."
+        ),
+        i = "Name a coarser unit in {.arg by}, or use {.code by = NULL}."
+      ), class = "masque_geo_ungrouped")
+    }
   }
 
   # One source coordinate per site. In column mode a site whose rows disagree
@@ -357,8 +399,9 @@ jitter_coordinates <- function(df, lat_col, lon_col,
       ),
       x = "Set to NA on both axes; the true coordinate is not kept.",
       i = paste0(
-        "Increase {.arg max_tries}, widen the radii, or pass a finer ",
-        "{.arg on_land} test."
+        "Widen the radii or pass a finer {.arg on_land} test. ",
+        "{.fn jitter_coordinates} also takes a larger {.arg max_tries}, ",
+        "which {.arg coords} does not."
       )
     ), class = "masque_geo_unplaced")
   }
@@ -452,7 +495,7 @@ jitter_coordinates <- function(df, lat_col, lon_col,
 # like any other: rows with a missing site label form their own site.
 .site_key <- function(cols) {
   parts <- lapply(cols, function(x) {
-    x <- as.character(x)
+    x <- .level_key(x)
     x[is.na(x)] <- "NA"
     x
   })
@@ -489,6 +532,12 @@ jitter_coordinates <- function(df, lat_col, lon_col,
     }
     return(function(lo, la) !is.na(maps::map.where("world", lo, la)))
   }
+  if (!isFALSE(on_land)) {
+    cli::cli_abort(
+      "`on_land` must be `TRUE`, `FALSE` or a {.code function(lon, lat)}.",
+      class = c("masque_bad_coords_refusal", "orchestra_refusal")
+    )
+  }
   function(lo, la) rep(TRUE, length(lo))
 }
 
@@ -518,6 +567,7 @@ jitter_coordinates <- function(df, lat_col, lon_col,
     if (is.null(spec[["lat"]]) || is.null(spec[["lon"]])) {
       cli::cli_abort("Each `coords` entry needs `lat` and `lon` column names.")
     }
+    .check_coord_keys(spec)
     for (cn in c(spec[["lat"]], spec[["lon"]])) {
       if (!cn %in% names(df)) {
         cli::cli_abort("Coordinate column {.field {cn}} not found in `df`.")
@@ -552,6 +602,21 @@ jitter_coordinates <- function(df, lat_col, lon_col,
 
 # Normalise one spec's `by`. NULL: identical coordinate; FALSE (also the text
 # "FALSE" left by c()): per row; character: site columns in the original.
+# A misspelt key would leave a default in place, so the masking could be weaker
+# than the caller asked for.
+.check_coord_keys <- function(spec) {
+  known <- c("lat", "lon", "by", "method", "min_km", "max_km", "sd_km", "on_land")
+  given <- names(spec) %||% rep("", length(spec))
+  unknown <- setdiff(given, known)
+  if (length(unknown)) {
+    unknown[!nzchar(unknown)] <- "<unnamed>"
+    cli::cli_abort(c(
+      "{cli::qty(length(unknown))}Unknown key{?s} in a `coords` entry: {.val {unknown}}.",
+      i = "Known keys: {.val {known}}."
+    ), class = c("masque_bad_coords_refusal", "orchestra_refusal"))
+  }
+}
+
 .normalise_coord_by <- function(by, df) {
   if (is.null(by)) {
     return(NULL)
@@ -630,7 +695,10 @@ jitter_coordinates <- function(df, lat_col, lon_col,
   if (!n) {
     return(list(df = synth, reports = list()))
   }
-  root <- if (is.null(seed)) .sub_seeds(NULL, 1L) else seed
+  root <- .resolve_seed(seed)
+  if (.is_key(root)) {
+    root <- .sub_key(root, "coords")
+  }
   reports <- vector("list", n)
   for (i in seq_len(n)) {
     s <- specs[[i]]

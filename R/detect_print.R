@@ -12,7 +12,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
     cli::cli_bullets(c(
       "*" = sprintf(
         "Basis: {.field %s} | method: {.field %s}",
-        paste(x@env_cols, collapse = " + "), x@env_method
+        .cli_literal(paste(x@env_cols, collapse = " + ")), x@env_method
       ),
       "i" = "The supplied basis contains one observed environment."
     ))
@@ -29,7 +29,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
   revision <- x@evidence$block_revision
   revision_bullet <- character(0L)
   if (!is.null(revision) && !identical(revision$status, "unchanged")) {
-    revision_bullet <- c("i" = gsub("([{}])", "\\1\\1", revision$message))
+    revision_bullet <- c("i" = .cli_literal(revision$message))
   }
 
   if (x@class_label == "none") {
@@ -44,7 +44,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       bullets <- c(bullets,
         "*" = sprintf(
           "Treatment: {.field %s}",
-          paste(x@treatment_col, collapse = " + ")
+          .cli_literal(paste(x@treatment_col, collapse = " + "))
         )
       )
     }
@@ -52,7 +52,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       bullets <- c(bullets,
         "*" = sprintf(
           "Blocks: {.field %s}",
-          paste(x@block_cols, collapse = " : ")
+          .cli_literal(paste(x@block_cols, collapse = " : "))
         )
       )
     }
@@ -60,7 +60,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       bullets <- c(bullets,
         "*" = sprintf(
           "Whole-plot: {.field %s} | Sub-plot: {.field %s}",
-          x@whole_plot_col, x@sub_plot_col
+          .cli_literal(x@whole_plot_col), .cli_literal(x@sub_plot_col)
         )
       )
     }
@@ -68,7 +68,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       bullets <- c(bullets,
         "*" = sprintf(
           "Spatial: {.field %s} x {.field %s}",
-          x@spatial_cols[1L], x@spatial_cols[2L]
+          .cli_literal(x@spatial_cols[1L]), .cli_literal(x@spatial_cols[2L])
         )
       )
     }
@@ -101,7 +101,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       text <- if (has_actions) {
         sprintf(
           "  = {.field %s} -> {.field %s} [local=%s; collaborate=%s; %s]",
-          x@recommended_roles$col[i],
+          .cli_literal(x@recommended_roles$col[i]),
           x@recommended_roles$role[i],
           x@recommended_roles$action_local[i],
           x@recommended_roles$action_collaborate[i],
@@ -110,7 +110,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       } else {
         sprintf(
           "  = {.field %s} -> {.field %s}",
-          x@recommended_roles$col[i],
+          .cli_literal(x@recommended_roles$col[i]),
           x@recommended_roles$role[i]
         )
       }
@@ -128,9 +128,10 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       ]
       if (length(retained) > 0L) {
         cli::cli_alert_warning(paste0(
-          "Collaborate mode retains the environment values of: ",
-          paste(retained, collapse = ", "),
-          "; review disclosure."
+          "Review before a collaborate clone: ",
+          .cli_literal(paste(retained, collapse = ", ")),
+          ". A number, a year or a season keeps its values. Other labels are ",
+          "coded and their rows shuffled until you confirm the role."
         ))
       }
       held <- x@recommended_roles$col[
@@ -139,7 +140,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       ]
       if (length(held) > 0L) {
         cli::cli_alert_info(paste0(
-          "Not applied: ", paste(held, collapse = ", "),
+          "Not applied: ", .cli_literal(paste(held, collapse = ", ")),
           ". A structural hint needs a design column crossing it; see ",
           "{.code x@recommended_roles$reason}."
         ))
@@ -150,7 +151,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
   # Warnings.
   if (length(x@warnings) > 0L) {
     cli::cli_rule(left = "Warnings")
-    for (w in x@warnings) cli::cli_alert_warning(w)
+    for (w in x@warnings) cli::cli_alert_warning(.cli_literal(w))
   }
 
   cli::cli_alert_info(
@@ -169,7 +170,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
     ambiguous = "Competing environment candidates require explicit review.",
     review_required = sprintf(
       "Possible basis {.field %s} has {.field %s} confidence; review required.",
-      paste(x@env_cols, collapse = " + "), x@scope_confidence
+      .cli_literal(paste(x@env_cols, collapse = " + ")), x@scope_confidence
     ),
     disabled = "Multi-environment detection was disabled.",
     "No environment candidate passed the conservative validity gates."
@@ -182,7 +183,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
   bullets <- c(
     "*" = sprintf(
       "Basis: {.field %s} | method: {.field %s} | confidence: {.field %s}",
-      paste(x@env_cols, collapse = " + "),
+      .cli_literal(paste(x@env_cols, collapse = " + ")),
       x@env_method,
       x@scope_confidence
     ),
@@ -190,7 +191,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
       "Environments: %d | experiment groups: %s",
       x@n_env,
       if (length(x@group_cols) == 0L) "none detected" else
-        paste(x@group_cols, collapse = " + ")
+        .cli_literal(paste(x@group_cols, collapse = " + "))
     ),
     "*" = sprintf(
       "Connectivity: {.field %s} | components: %s",
@@ -203,7 +204,7 @@ local(S7::method(print, design_summary) <- function(x, ...) {
     bullets <- c(bullets,
       "*" = sprintf(
         "Treatment basis: {.field %s}",
-        paste(x@treatment_col, collapse = " + ")
+        .cli_literal(paste(x@treatment_col, collapse = " + "))
       )
     )
   }

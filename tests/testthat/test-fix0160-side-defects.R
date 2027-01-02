@@ -95,10 +95,8 @@ test_that("a coords entry named latitude is not read as lat", {
   expect_error(
     .normalise_coords(list(list(lat = "latitude", lon = "lon",
                                 method_extra = "x", min = 1)), df),
-    NA
+    class = "masque_bad_coords_refusal"
   )
-  spec <- .normalise_coords(
-    list(list(lat = "latitude", lon = "lon", min = 1)), df
-  )
+  spec <- .normalise_coords(list(list(lat = "latitude", lon = "lon")), df)
   expect_identical(spec[[1L]]$min_km, 5)
 })

@@ -74,18 +74,15 @@ test_that("keyed permutations are uniform", {
   expect_identical(masque:::.keyed_perm("k", 1L), 1L)
 })
 
-test_that("with no system source the mask warns and controls ask for a seed", {
+test_that("a recipe that holds no key asks for a private seed", {
   f <- owner_fixture()
-  testthat::local_mocked_bindings(.system_entropy = function() NULL, .package = "masque")
-  expect_identical(masque:::.new_owner_key(), character())
-  expect_warning(
-    m <- mask(f$d, masque_plan(f$r, controls = f$spec), seed = 1L, quiet = TRUE),
-    class = "masque_owner_key_unavailable"
-  )
+  m <- mask(f$d, masque_plan(f$r, controls = f$spec), seed = 1L, quiet = TRUE)
+  rec <- recipe(m)
+  rec@owner_key <- character()
   expect_error(
-    controls(f$d, clone_plan(m), recipe = recipe(m)), class = "masque_control_seed_refusal"
+    controls(f$d, clone_plan(m), recipe = rec), class = "masque_control_seed_refusal"
   )
-  own <- controls(f$d, clone_plan(m), recipe = recipe(m), seed = 7L)
+  own <- controls(f$d, clone_plan(m), recipe = rec, seed = 7L)
   expect_false(anyNA(own@seeds))
 })
 

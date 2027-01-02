@@ -82,6 +82,8 @@ synthesise_numeric_collaborate <- function(x_obs, x_new, lower = -Inf) {
 .bounded_stochastic_round <- function(x, lo, hi, as_int = TRUE) {
   floor_x <- floor(x)
   frac <- x - floor_x
+  # Inf - Inf is NaN, which would make the cell missing.
+  frac[is.infinite(x)] <- 0
   rolls <- stats::runif(length(x))
   rounded <- ifelse(rolls < frac, floor_x + 1, floor_x)
   rounded <- pmin(pmax(rounded, lo), hi)

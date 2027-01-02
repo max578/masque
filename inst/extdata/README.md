@@ -1,16 +1,11 @@
-# inst/extdata — test and example fixtures
+# Example data
 
-## `john_alpha.csv`
+Both fixtures are public and come from the agridat package (MIT licence), with
+values unchanged.
 
-A small (72-row, 7-column) classical alpha-design field trial from
-John (1987), re-distributed via the `agridat` package. See
-`john_alpha.md` for the full attribution chain and schema. Used by
-the vignettes as a public, licence-clean MET example.
-
-## Firewall
-
-This directory contains **only** public-licence-clean fixtures. Nothing
-GRDC-funded, CC-BY-SA-licensed, or PII-bearing is permitted here.
-Local-only development fixtures (e.g., GRDC barley synthesis data)
-live at the workspace root and are excluded via `.Rbuildignore` and
-`.gitignore`.
+- `john_alpha.csv`: a 72-plot alpha-design field trial from John and Williams
+  (1995). `john_alpha.md` gives the source and the columns. Used in the
+  examples and vignettes.
+- `met_set/`: two tables from a multi-environment soybean trial.
+  `met_set/README.md` gives the source and the columns. Used in the
+  vignettes, to mask a folder with `mask_set()`.

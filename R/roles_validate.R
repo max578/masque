@@ -24,7 +24,7 @@
 #'   \item any `NA` role (an `NA` *action* is allowed - it resolves to
 #'     the default for the row's role and kind);
 #'   \item an incompatible (role, action, kind) combination, e.g.
-#'     `design` + `scramble`, numeric + `alias`, `id` + `scramble`,
+#'     `design` + `scramble`, a numeric covariate + `alias`, `id` + `scramble`,
 #'     `other` + anything but keep / drop;
 #'   \item duplicate `col` entries;
 #'   \item if `df` supplied: any `df` column missing from `roles`, or
@@ -34,8 +34,8 @@
 #' Loud advisories (warnings, not errors):
 #'
 #' \itemize{
-#'   \item every action is `keep` - the "synthetic" would equal the
-#'     original byte-for-byte;
+#'   \item every action is `keep` - the "synthetic" would hold the
+#'     original's values;
 #'   \item the table was proposed for one mode but is being validated
 #'     for another and holds no record of its proposed actions (a
 #'     hand-built table): its actions are taken as-is.
@@ -43,7 +43,11 @@
 #'
 #' A table proposed for one mode and validated for another is re-resolved:
 #' each action still on its proposed default takes the new mode's default,
-#' an edited action is kept, and the changes are listed in a message.
+#' an edited action is kept, and the changes are listed in a message. A column
+#' dropped because its name suggests personal data stays dropped. A role that
+#' only [detect_design()] suggested, and that [set_role()] has not confirmed,
+#' follows the rules of the new mode when that is null or collaborate; see
+#' [propose_roles()].
 #' Moving from `"null"` or `"collaborate"` to `"local"` also warns with
 #' `masque_mode_downgrade`.
 #'
@@ -59,7 +63,7 @@
 #'   table, invisibly.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' roles_validate(r, iris)
 #'
@@ -207,14 +211,14 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
         "{cli::qty(length(problems))}Incompatible role, action and kind ",
         "combination{?s}:"
       ),
-      problems
+      .cli_literal(problems)
     ))
   }
 
   if (nrow(roles) > 0L && all(roles$action == "keep")) {
     cli::cli_warn(c(
       "Every action is {.val keep}: nothing will be masked.",
-      i = "The synthetic output will equal the original byte-for-byte."
+      i = "The synthetic output will hold the original's values."
     ), class = "masque_all_keep")
   }
 
@@ -258,25 +262,36 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
     return(roles)
   }
 
-  changed <- character(0L)
+  before <- roles$action
+  detected <- NULL
+  if (.shareable_mode(mode)) {
+    detected <- .open_detected(roles)
+    roles <- .undo_detected(roles, detected)
+    pa <- attr(roles, "proposed_actions")
+  }
+
+  personal <- (roles$pii_suspected %||% .is_pii_name(roles$col)) %in% TRUE
   for (i in seq_len(nrow(roles))) {
     col_i <- roles$col[i]
     if (!(col_i %in% names(pa))) next
     if (!identical(unname(pa[[col_i]]), roles$action[i])) next
+    # Dropped for its personal name, which holds in every mode.
+    if (roles$action[i] == "drop" && personal[i]) next
     kind_i <- if ("kind" %in% names(roles)) roles$kind[i] else "other"
-    new_a <- .default_action(roles$role[i], kind_i, mode)
-    if (!identical(new_a, roles$action[i])) {
-      changed <- c(
-        changed,
-        sprintf("%s: %s -> %s", col_i, roles$action[i], new_a)
-      )
-      roles$action[i] <- new_a
-    }
+    new_a <- .default_action(roles$role[i], kind_i, mode, col = col_i)
+    roles$action[i] <- new_a
     pa[[col_i]] <- new_a
   }
   attr(roles, "proposed_actions") <- pa
   attr(roles, "mode") <- mode
+  if (NROW(detected)) {
+    roles <- .redo_detected(roles, detected, mode, proposed_mode)
+  }
 
+  moved <- which(before != roles$action)
+  changed <- sprintf(
+    "%s: %s -> %s", roles$col[moved], before[moved], roles$action[moved]
+  )
   if (length(changed)) {
     names(changed) <- rep("*", length(changed))
     cli::cli_inform(c(
@@ -284,8 +299,64 @@ roles_validate <- function(roles, df = NULL, mode = NULL) {
         "Re-resolved default actions for mode {.val {mode}} ",
         "(explicit edits always win):"
       ),
-      changed
+      .cli_literal(changed)
     ))
   }
+  roles
+}
+
+# The recorded recommendations for columns that still hold what the proposal
+# gave them. A role or action edited since is the owner's.
+.open_detected <- function(roles) {
+  detected <- attr(roles, "detected_roles")
+  if (is.null(detected)) {
+    return(NULL)
+  }
+  pa <- attr(roles, "proposed_actions")
+  i <- match(detected$col, roles$col)
+  open <- roles$role[i] == detected$now_role &
+    roles$action[i] == unname(pa[detected$col])
+  detected[open %in% TRUE, , drop = FALSE]
+}
+
+# Those columns as proposed from their names alone.
+.undo_detected <- function(roles, detected) {
+  if (!NROW(detected)) {
+    return(roles)
+  }
+  i <- match(detected$col, roles$col)
+  pa <- attr(roles, "proposed_actions")
+  pa[detected$col] <- detected$was_action
+  roles$role[i] <- detected$was_role
+  roles$action[i] <- detected$was_action
+  if ("notes" %in% names(roles)) roles$notes[i] <- detected$was_notes
+  attr(roles, "proposed_actions") <- pa
+  roles
+}
+
+# The recommendations applied under the rules of `mode`. A proposal made in null
+# or collaborate mode has warned already about the roles it held back.
+.redo_detected <- function(roles, detected, mode, proposed_mode) {
+  if (!"notes" %in% names(roles)) roles$notes <- ""
+  held <- detected$col[detected$now_role == detected$was_role]
+  roles <- withCallingHandlers(
+    .overlay_recommended_roles(roles, detected, mode),
+    masque_detected_role_not_applied = function(w) {
+      if (!.shareable_mode(proposed_mode)) return()
+      # Null mode applies a design role that collaborate mode holds back.
+      new <- !w$cols %in% held
+      if (any(new)) {
+        .warn_detected_not_applied(
+          w$cols[new], w$suggested[new], mode, actions = w$actions[new]
+        )
+      }
+      invokeRestart("muffleWarning")
+    }
+  )
+  if (!.shareable_mode(proposed_mode)) {
+    .warn_environment_disclosure(roles, detected, mode)
+  }
+  detected$now_role <- roles$role[match(detected$col, roles$col)]
+  attr(roles, "detected_roles") <- detected
   roles
 }

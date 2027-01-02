@@ -114,7 +114,8 @@ test_that(".classify_leakage: content column beyond chance on its own row is MED
     ))),
     "low"
   )
-  # Structural and linked columns match by construction.
+  # Structural columns match by construction. A linked covariate does too, and
+  # is graded for its pattern whatever the excess.
   design <- modifyList(args, list(role = "design"))
   expect_equal(
     do.call(masque:::.classify_leakage, c(design, list(
@@ -126,7 +127,7 @@ test_that(".classify_leakage: content column beyond chance on its own row is MED
     do.call(masque:::.classify_leakage, c(args, list(
       same_row_excess = 60, same_row_sd = 2, linked = TRUE
     ))),
-    "low"
+    "medium"
   )
   # Local mode reports only.
   local <- modifyList(args, list(mode = "local"))

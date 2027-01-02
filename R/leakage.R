@@ -16,14 +16,17 @@
   if (is.null(coarsened)) coarsened <- character()
   na_pattern_uniq <- .global_na_pattern_uniqueness(df)
   strata <- .audit_strata(df, rec)
-  row_terms <- .audit_row_terms(df, rec)
   design_cols <- intersect(
     rec@roles$col[rec@roles$role == "design"], names(df)
+  )
+  fixed_cols <- intersect(
+    rec@roles$col[rec@roles$role %in% c("design", "treatment", "id")], names(df)
   )
   grain <- if (S7::prop_exists(rec, "grain")) rec@grain else list()
   unit_grain <- Filter(function(g) identical(g$synthesised, "unit"), grain)
   grained <- unlist(lapply(unit_grain, `[[`, "cols"), use.names = FALSE)
   row_grain <- Filter(function(g) identical(g$synthesised, "row"), grain)
+  events <- .prop_or(rec, "events", list())
   allow_kept_outcome <- S7::prop_exists(rec, "allow_kept_outcome") &&
     isTRUE(rec@allow_kept_outcome)
 
@@ -32,10 +35,12 @@
     role <- rec@roles$role[i]
     kind <- rec@roles$kind[i]
     action <- if (has_action) rec@roles$action[i] else NA_character_
-    pii <- isTRUE(rec@roles$pii_suspected[i])
+    # A roles table without the flag is graded by name.
+    pii <- isTRUE((rec@roles$pii_suspected %||% .is_pii_name(rec@roles$col))[i])
 
     in_synth <- col %in% names(synth)
     map <- rec@level_maps[[col]]
+    if (is.numeric(df[[col]]) && !is.null(map)) map <- .exact_key_map(map)
     alias_status <- if (!in_synth) {
       "dropped"
     } else if (is.null(map)) {
@@ -81,7 +86,9 @@
     if (in_synth && kind %in% c("numeric", "integer") &&
       .audit_numeric_resimulated(action) && !is_grained && !two_valued &&
       !(col %in% linked) && comparable_n >= .MIN_STRATUM) {
-      row_track <- .row_tracking(x, synth[[col]], row_terms)
+      row_track <- .row_tracking(
+        x, synth[[col]], .audit_row_terms(df, rec, x)
+      )
     }
 
     # Same-row match against a permutation baseline: categorical, date and
@@ -110,14 +117,26 @@
 
     n_unique_levels <- NA_integer_
     freq_min <- NA_integer_
-    if (kind %in% c("factor", "character", "logical")) {
+    # A linked number is coded like a label.
+    if (kind %in% c("factor", "character", "logical") || col %in% linked) {
       x_clean <- x[!is.na(x)]
       n_unique_levels <- length(unique(x_clean))
-      tbl <- table(x_clean)
+      # As text, so that a factor level without rows is not counted.
+      tbl <- table(as.character(x_clean))
       freq_min <- if (length(tbl)) as.integer(min(tbl)) else NA_integer_
     }
+    repeated_row <- in_synth && role == "covariate" && .shareable_mode(mode) &&
+      isTRUE(freq_min > 1L) &&
+      .label_repeats_one_row(df, col, intersect(cols, names(synth)), fixed_cols)
 
     na_pct <- 100 * sum(is.na(x)) / n
+
+    few_units <- identical(action, "scramble") && any(vapply(
+      grain, function(g) {
+        col %in% g$cols && (.few_values(x) ||
+          (g$n_observed %||% g$n_units) < .MIN_STRATUM)
+      }, logical(1L)
+    ))
 
     is_coarsened <- col %in% coarsened
     leakage_class <- .classify_leakage(
@@ -132,7 +151,8 @@
       by_excess = by_excess, grained = is_grained,
       allow_kept_outcome = allow_kept_outcome,
       value_set_pct = if (is.null(value_set)) NA_real_ else value_set$pct,
-      row_track = row_track
+      row_track = row_track, few_units = few_units,
+      repeated_row = repeated_row
     )
 
     notes <- .audit_notes(
@@ -142,7 +162,13 @@
       two_valued = two_valued || by_excess,
       allow_kept_outcome = allow_kept_outcome,
       row_grain = Filter(function(g) col %in% g$cols, row_grain),
-      value_set = value_set
+      few_units = few_units, repeated_row = repeated_row,
+      value_set = value_set, linked = col %in% linked,
+      event = if (col %in% unlist(lapply(events, `[[`, "status"))) {
+        "status"
+      } else if (col %in% unlist(lapply(events, `[[`, "time"))) {
+        "time"
+      }
     )
     tracked <- c(row_track$within, row_track$all)
     if (isTRUE(abs(row_track$within) >= .AUDIT_THRESHOLDS$row_cor_within_medium) ||
@@ -211,17 +237,19 @@
 # large terms, whose means a clone may keep, and the rows held by small levels,
 # whose means sit close to those rows. A treatment's means are the point of a
 # conditional clone, so its levels count as small only below the stratum floor.
-.audit_row_terms <- function(df, rec) {
+# A level's size is the number of its rows that hold a value of `x`.
+.audit_row_terms <- function(df, rec, x) {
+  observed <- !is.na(x)
   used <- intersect(.prop_or(rec, "conditioning_used", character()), names(df))
   shifted <- .prop_or(rec, "conditioning_shifted", character())
   cols <- intersect(unique(c(used, unlist(strsplit(shifted, ":", fixed = TRUE)))), names(df))
   treatment <- rec@roles$col[rec@roles$role == "treatment"]
   small_rows <- rep(FALSE, nrow(df))
   large <- list()
-  # Rows per level, row by row, for a partition.
+  # Observed values per level, row by row, for a partition.
   level_size <- function(partition) {
     id <- .row_group_id(.cols(df, partition))
-    tabulate(id)[id]
+    tabulate(id[observed], max(id))[id]
   }
   for (cl in cols) {
     trt <- cl %in% treatment
@@ -229,8 +257,20 @@
     top <- if (trt) .MIN_STRATUM - 1L else .AUDIT_THRESHOLDS$row_cell_small
     bottom <- if (trt) 2L else 3L
     small_rows <- small_rows | (size >= bottom & size <= top)
-    if (stats::median(size) > top) {
+    if (stats::median(size[observed]) > top) {
       large <- c(large, list(df[[cl]]))
+    }
+  }
+  # A pair, as rep within site, is a term of its own: its cells can be small
+  # when neither column's levels are.
+  for (term in shifted[grepl(":", shifted, fixed = TRUE)]) {
+    parts <- strsplit(term, ":", fixed = TRUE)[[1L]]
+    if (!all(parts %in% names(df))) next
+    size <- level_size(parts)
+    small_rows <- small_rows |
+      (size >= 3L & size <= .AUDIT_THRESHOLDS$row_cell_small)
+    if (stats::median(size[observed]) > .AUDIT_THRESHOLDS$row_cell_small) {
+      large <- c(large, list(.shift_term(df, term)))
     }
   }
   if (length(used) >= 2L) {
@@ -288,6 +328,30 @@
 .row_group_id <- function(cols) {
   codes <- lapply(cols, function(x) match(x, unique(x)))
   data.table::frankv(codes, ties.method = "dense")
+}
+
+# TRUE when all rows of some label of `col` are one real row listed again. They
+# are equal on every column in `kept`, those of the clone, and what they hold
+# outside `col` and the `fixed` columns occurs under no other label. Without that
+# second part, identical replicates or the plots of a site would count.
+.label_repeats_one_row <- function(df, col, kept, fixed) {
+  rest <- setdiff(kept, c(col, fixed))
+  if (!length(rest)) {
+    return(FALSE)
+  }
+  x <- as.character(df[[col]])
+  label <- match(x, unique(x))
+  if (max(label) < 2L) {
+    return(FALSE)
+  }
+  # The number of different `b` beside each `a`, row by row.
+  n_beside <- function(a, b) {
+    pairs <- unique(data.table::data.table(a = a, b = b))
+    tabulate(pairs$a, max(a))[a]
+  }
+  same_row <- n_beside(label, .row_group_id(.cols(df, union(kept, col)))) == 1L
+  apart <- n_beside(.row_group_id(.cols(df, rest)), label) == 1L
+  any(!is.na(x) & same_row & apart)
 }
 
 # For each row of `cand`, whether the same combination occurs in `ref`; both
@@ -391,7 +455,7 @@
     return(y)
   }
   inv <- stats::setNames(names(map), unname(map))
-  unname(inv[.level_key(y)])
+  .map_lookup(inv, .level_key(y))
 }
 
 # Table-level checks against permutation baselines. Design, treatment, id,
@@ -531,9 +595,13 @@
   clone <- vector("list", length(cols))
   for (j in seq_along(cols)) {
     map <- rec@level_maps[[cols[j]]]
+    if (is.numeric(df[[cols[j]]]) && !is.null(map)) map <- .exact_key_map(map)
     x <- if (is.null(map)) .audit_values(df[[cols[j]]]) else
       .level_key(df[[cols[j]]])
     y <- .audit_values(.audit_original_space(synth[[cols[j]]], map))
+    if (is.null(map) && is.numeric(x) && is.numeric(y)) {
+      y <- .undo_jitter(y, x)
+    }
     if (is.character(x) != is.character(y)) {
       x <- as.character(x)
       y <- as.character(y)
@@ -549,8 +617,27 @@
   )
 }
 
-# Same-row joint and whole-row shares (percent of rows) of the clone and of
-# clones whose content columns are independent permutations of the original.
+# Clone numbers `y` within half a measurement step of a value of `x`, read as
+# that value: the jitter of a collaborate clone moves them no further. Whole
+# numbers are rounded after the jitter and are left as they are.
+.undo_jitter <- function(y, x) {
+  step <- .detect_resolution(x[is.finite(x)])
+  ok <- which(is.finite(y))
+  if (step <= 0 || .is_whole_valued(x) || !length(ok)) {
+    return(y)
+  }
+  ref <- sort(unique(x[is.finite(x)]))
+  middle <- (ref[-1L] + ref[-length(ref)]) / 2
+  near <- ref[findInterval(y[ok], middle) + 1L]
+  # The tolerance covers rounding in the last digits.
+  hit <- abs(near - y[ok]) <= step / 2 * (1 + 1e-6)
+  y[ok[hit]] <- near[hit]
+  y
+}
+
+# Shares (percent of rows) of the clone and of clones whose content columns are
+# independent permutations of the original: rows that match their own original
+# row, and rows found anywhere in it.
 .joint_match_stats <- function(orig, clone, content, groups, fixed) {
   n <- nrow(orig)
   same_row <- function(cand) {
@@ -571,7 +658,8 @@
     }
     mean(.rows_found(cand, orig))
   }
-  observed <- c(same_row(clone), whole_row(clone))
+  shares <- function(cand) c(same_row(cand), whole_row(cand))
+  observed <- shares(clone)
   draws <- vapply(seq_len(.AUDIT_PERMUTATIONS), function(b) {
     cand <- data.table::copy(orig)
     for (col in content) {
@@ -580,7 +668,7 @@
         value = orig[[col]][.permute_rows(n, groups[[col]])]
       )
     }
-    c(same_row(cand), whole_row(cand))
+    shares(cand)
   }, numeric(2L))
   list(
     observed = 100 * observed,
@@ -668,7 +756,8 @@
   same_row_excess = NA_real_, same_row_sd = NA_real_, two_valued = FALSE,
   linked = FALSE, by_excess = FALSE, grained = FALSE,
   allow_kept_outcome = FALSE, value_set_pct = NA_real_,
-  row_track = list(all = NA_real_, within = NA_real_)
+  row_track = list(all = NA_real_, within = NA_real_), few_units = FALSE,
+  repeated_row = FALSE
 ) {
   # `collab` covers null mode too: both clones are meant to leave the owner,
   # so "collaborate" in the rules below means either.
@@ -705,10 +794,12 @@
     return("high")
   }
 
-  # 3. Categorical covariate with a frequency-1 level in collaborate: HIGH
-  if (role == "covariate" && kind %in% c("factor", "character", "logical") &&
-    collab && !is.na(freq_min) && freq_min == 1L &&
-    !identical(action, "noise")) {
+  # 3. Categorical or linked covariate with a frequency-1 level in collaborate,
+  #    or a level whose rows are all one real row listed again: HIGH. A linked column is coded in place whatever its action.
+  if (role == "covariate" && in_synth &&
+    (kind %in% c("factor", "character", "logical") || isTRUE(linked)) &&
+    collab && (isTRUE(freq_min == 1L) || isTRUE(repeated_row)) &&
+    (isTRUE(linked) || !identical(action, "noise"))) {
     return("high")
   }
 
@@ -753,6 +844,23 @@
     return("medium")
   }
 
+  # 5c. A covariate or outcome coded in place because `links` names it keeps its
+  #     pattern over the rows: MEDIUM, since the owner asked for it.
+  if (collab && in_synth && isTRUE(linked) && role %in% c("covariate", "outcome")) {
+    return("medium")
+  }
+
+  # 5d. Free text whose rows are only shuffled: MEDIUM, as when it is kept.
+  if (role == "text" && collab && alias_status == "passthrough") {
+    return("medium")
+  }
+
+  # 5e. Fewer than five unit values, each shown on many rows: each can be read
+  #     from the clone. MEDIUM, since three or four sites is an ordinary series.
+  if (collab && isTRUE(few_units)) {
+    return("medium")
+  }
+
   # 6. Non-design column kept as-is in collaborate mode: MEDIUM. Design
   #    columns are exempt, since keeping them is the point of the package.
   if (collab && !is.na(action) && action == "keep" && role != "design" &&
@@ -767,7 +875,8 @@
                          leakage_class, exact_match_pct, freq_min,
                          coarsened = FALSE, same = NULL, two_valued = FALSE,
                          allow_kept_outcome = FALSE, row_grain = list(),
-                         value_set = NULL) {
+                         few_units = FALSE, repeated_row = FALSE,
+                         value_set = NULL, linked = FALSE, event = NULL) {
   collab <- .shareable_mode(mode)
   bits <- character()
   if (pii && !isTRUE(coarsened)) bits <- c(bits, "PII-pattern column name")
@@ -775,6 +884,9 @@
     bits <- c(bits, "coordinate coarsened in place by the geomask")
   }
   if (alias_status == "aliased") bits <- c(bits, "levels aliased")
+  if (isTRUE(linked) && collab && role %in% c("covariate", "outcome")) {
+    bits <- c(bits, "linked: its codes keep its pattern over the rows")
+  }
   if (alias_status == "permuted") {
     bits <- c(bits, "labels permuted; vocabulary visible")
   }
@@ -793,6 +905,10 @@
       })
     }
   }
+  if (role == "text" && collab && alias_status == "passthrough" &&
+    !identical(action, "keep")) {
+    bits <- c(bits, "rows shuffled; every real string is visible")
+  }
   for (g in row_grain) {
     bits <- c(bits, sprintf(
       paste0(
@@ -802,20 +918,32 @@
       paste(g$unit, collapse = ":"), g$reason
     ))
   }
+  if (few_units) {
+    bits <- c(bits, "its few real values show in the clone, at least roughly")
+  }
   if (alias_status == "passthrough" &&
     (role == "date" || kind %in% c("date", "datetime")) &&
     (is.na(action) || action == "scramble")) {
     bits <- c(bits, "date/time row-permuted")
   }
-  if (identical(action, "noise")) {
-    bits <- c(bits, "independent draws (noise)")
+  if (identical(action, "noise") && !isTRUE(linked)) {
+    bits <- c(bits, switch(event %||% "none",
+      status = "linked event: real status patterns, moved between rows",
+      time = "linked event: sum of gaps, each drawn on its own (noise)",
+      none = "independent draws (noise)"
+    ))
   }
   if (alias_status == "passthrough" && role == "treatment" && collab) {
     bits <- c(bits, "treatment passthrough in a clone meant to be shared (unexpected)")
   }
-  if (!is.na(freq_min) && freq_min == 1L && role == "covariate" && collab &&
-    !identical(action, "noise")) {
-    bits <- c(bits, "rare level (freq = 1)")
+  if ((isTRUE(freq_min == 1L) || isTRUE(repeated_row)) &&
+    role == "covariate" && collab && alias_status != "dropped" &&
+    (isTRUE(linked) || !identical(action, "noise"))) {
+    bits <- c(bits, if (isTRUE(repeated_row)) {
+      "rare level (one real row, listed more than once)"
+    } else {
+      "rare level (freq = 1)"
+    })
   }
   if (!is.na(exact_match_pct) && exact_match_pct > 1 && collab &&
     !isTRUE(two_valued)) {

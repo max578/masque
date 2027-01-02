@@ -13,6 +13,13 @@ masque_recipe_set <- S7::new_class(
     masque_version = S7::class_character,
     created_at = S7::class_POSIXct,
     mode = S7::class_character,
+    # The set's own seed or key; each recipe holds its table's. Absent before
+    # 0.18.1.
+    seed = S7::new_property(
+      class   = S7::new_union(NULL, S7::class_integer),
+      default = NULL
+    ),
+    key = S7::new_property(class = S7::class_character, default = character()),
     recipes = S7::new_property(class = S7::class_list, default = list()),
     links = S7::new_property(class = S7::class_list, default = list()),
     info = S7::new_property(class = S7::class_character, default = character())
@@ -61,7 +68,7 @@ local(S7::method(print, masque_set) <- function(x, ...) {
     for (lk in x@recipe@links) {
       cli::cli_li(sprintf(
         "{.val %s} shared across {.val %s}",
-        lk$name, paste(lk$tables, collapse = ", ")
+        .cli_literal(lk$name), .cli_literal(paste(lk$tables, collapse = ", "))
       ))
     }
   }
@@ -96,7 +103,7 @@ local(S7::method(print, masque_recipe_set) <- function(x, ...) {
     "*" = sprintf("Created: %s", format(x@created_at, "%Y-%m-%d %H:%M:%S %Z")),
     "*" = sprintf("Mode: %s", x@mode),
     "*" = sprintf("Tables: %d", length(x@recipes)),
-    "*" = sprintf("masque version: %s", x@masque_version)
+    "*" = sprintf("masque version: %s", .cli_literal(x@masque_version))
   ))
   .print_info_line(x)
 
@@ -106,7 +113,7 @@ local(S7::method(print, masque_recipe_set) <- function(x, ...) {
     for (lk in x@links) {
       cli::cli_li(sprintf(
         "{.val %s} shared across {.val %s}",
-        lk$name, paste(lk$tables, collapse = ", ")
+        .cli_literal(lk$name), .cli_literal(paste(lk$tables, collapse = ", "))
       ))
     }
   }

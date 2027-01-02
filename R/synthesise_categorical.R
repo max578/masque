@@ -25,9 +25,7 @@ synthesise_categorical_local <- function(x) {
 
   out <- x
   pos_obs <- which(!na_idx)
-  permuted <- pos_obs[
-    sample.int(length(pos_obs), length(pos_obs), replace = FALSE)
-  ]
+  permuted <- pos_obs[.draw_perm(length(pos_obs))]
   out[pos_obs] <- x[permuted]
   out
 }

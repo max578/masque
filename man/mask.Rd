@@ -53,9 +53,20 @@ values resampled, or drawn from a summary that is close to them; local
 mode warns with \code{masque_too_few_rows}. A logical noise column counts,
 since it is drawn over the values it holds. Kept, aliased and dropped
 columns are not re-simulated, and factor and character noise draws
-codes only, so a short lookup table of those masks in any mode.}
+codes only, so a short lookup table of those masks in any mode. The same
+refusal covers a longer table in which a scrambled column has only one to
+four observed values.}
 
-\item{seed}{Optional integer for reproducibility.}
+\item{seed}{\code{NULL} (default), an integer, or the key of an earlier recipe.
+With \code{NULL} each call draws a fresh 256-bit key from the operating system,
+so two calls give two clones, whatever \code{set.seed()} was called before. The
+recipe holds the key; pass it as \code{seed} to repeat the clone
+(\code{\link[=reveal_maps]{reveal_maps()}} shows it). An integer repeats the clone for the same
+generator kind (see \code{\link[=RNGkind]{RNGkind()}}) and, where labels mix case or hold
+punctuation, in a session that sorts text the same way
+(\code{Sys.getlocale("LC_COLLATE")}). It can also be found from the clone
+alone, and then gives away every alias map. Use one only for a clone that
+stays with the owner.}
 
 \item{clean}{Label and column-name hygiene before masking, passed to
 \code{\link[=clean_table]{clean_table()}}: one of \code{"auto"} (default - trim whitespace and
@@ -95,8 +106,11 @@ replicated factorial that rung holds one row per cell, which is too
 thin to synthesise. The ladder then drops design columns, in the order
 set by \code{ladder}, until the cells hold at least five rows; treatment
 columns are never dropped. Whatever remains below that floor is pooled
-into a global fallback. The rung reached is recorded on the recipe as
-\code{conditioning_used}, the columns given up as \code{conditioning_dropped},
+into a global fallback. In null and collaborate mode a column with fewer
+than five observed values in a stratum is drawn from the whole column
+there, with a \code{masque_conditional_sparse} warning. The rung reached is
+recorded on the recipe as \code{conditioning_used}, the columns given up as
+\code{conditioning_dropped},
 the pooled share as \code{fallback_frac}, and any coarsening or residual
 pooling raises a classed \code{masque_conditional_degraded} warning --
 including the case where no treatment or design column survives at
@@ -145,7 +159,8 @@ trace in the clone.}
 \item{coords}{Optional geographic-coordinate declaration. Supply one or more
 latitude/longitude pairs and each is coarsened in place by an on-land
 jitter (see \code{\link[=jitter_coordinates]{jitter_coordinates()}}) instead of being copula-scrambled into
-implausible locations. A pair is a named vector \code{c(lat = "lat_col", lon = "lon_col")} or a named list that also carries jitter parameters
+implausible locations. The values must be decimal degrees. Eastings and
+northings in metres are refused. A pair is a named vector \code{c(lat = "lat_col", lon = "lon_col")} or a named list that also carries jitter parameters
 (\code{by}, \code{method}, \code{min_km}, \code{max_km}, \code{sd_km}, \code{on_land}); a single pair
 may be passed bare, and several pairs as a list of pairs. Defaults to a
 donut of 5-20 km on land. A declared column must have the action \code{keep}
@@ -159,17 +174,18 @@ survives masking, coarsened; the recipe records the parameters and the site
 grouping it was coarsened under, and \code{\link[=apply_recipe]{apply_recipe()}} retargets to the real
 coordinates. Several published jitters of the same point average toward
 it: keep the seed, which the recipe records, and do not publish more than
-one jittered release of the same sites. A seed has 31 bits: where a clone
-shows site labels and holds two pairs at one place, it can be found by search.}
+one jittered release of the same sites. An integer seed has 31 bits: where a
+clone shows site labels and holds two pairs at one place, it can be found by
+search.}
 
 \item{events}{Optional linked time-to-event outcomes. One spec per group of
 linked events, \code{list(time = c(...), status = c(...))}, with the time and
 status columns listed in the order the events occur; pass several specs
-as a list. Every column must have role \code{outcome} and action \code{scramble},
-times must be numeric and in order in \code{df}, status columns must hold
-whole-numbered codes, and none may be missing. The times are turned into
+as a list. Every column must have role \code{outcome} and action \code{scramble} or
+\code{noise}, times must be numeric and in order in \code{df}, status columns must hold
+whole-numbered codes, and none may be missing or infinite. The times are turned into
 gaps between successive events, the rows' status patterns are permuted
-(within treatment when \code{conditional = TRUE}), and the gaps are
+(within treatment when \code{conditional = TRUE}), and scrambled gaps are
 re-simulated within each status pattern by the empirical copula, then
 summed back into times. Times therefore stay ordered, a gap that every
 row of a pattern holds at zero stays zero, and the count of each status
@@ -182,7 +198,14 @@ which keeps its order and its zero gaps. The recipe records how many
 rows were capped. A pattern with fewer than five rows draws each of its
 free gaps from every pattern in which that gap is free, with a
 \code{masque_events_pooled} warning; when no other pattern has the gap free,
-\code{mask()} stops. No hazard model is fitted and no covariate-to-event
+\code{mask()} stops.
+
+With the action \code{noise}, the default in null mode, each gap is drawn as
+noise instead, over all the rows whose status pattern has it, from its own
+summary or on the standard scale (see \code{noise}). The times stay ordered, a
+gap that is zero in a pattern stays zero, and no time is capped. The status
+patterns are the real ones, moved between rows, so the clone shows how many
+rows have each pattern. In both cases no hazard model is fitted and no covariate-to-event
 relation is kept.}
 
 \item{grain}{Single logical (default \code{TRUE}). Synthesise each column at
@@ -204,8 +227,13 @@ and row-level columns, and grained columns are not conditioned on
 treatment when \code{conditional = TRUE}. In local mode the unit values are
 drawn from the original unit values. In collaborate mode a grain with
 fewer than five units is synthesised row by row instead, with a
-\code{masque_grain_small_units} warning, because resampling that few real
-values would disclose them. Each grain is recorded on the recipe
+\code{masque_grain_small_units} warning. That does not hide the values: the
+clone still shows the few real ones, and \code{\link[=audit_mask]{audit_mask()}} grades a scrambled
+column of that kind medium. Decimal numbers with fewer than five different
+values over more units get the same warning and grade, and show roughly.
+Whole numbers show almost exactly, and over five or more units they get
+neither. Use the action \code{noise} or \code{drop} to hide them.
+Each grain is recorded on the recipe
 (\code{grain}) with a line in its warnings. \code{FALSE} synthesises every column
 row by row, as masque 0.15 did; detected grains are still recorded.
 Coordinates declared to \code{coords}, \code{events} columns and linked columns
@@ -215,10 +243,13 @@ are never grained.}
 a real coordinate, so by default \code{mask()} \strong{stops} when a column whose
 name says coordinate (\code{gps}, \code{lat}, \code{lon}, \code{easting}, ...) would be
 written through unmasked, and warns when a column detected only by the
-shape of its values would be. State otherwise by declaring the pair to
-\code{coords} (coarsened), giving the column a masking action (\code{drop} or
-\code{scramble}), or -- having decided the coordinate is not sensitive --
-setting this to \code{TRUE}, which is recorded on the recipe.}
+shape of its values would be. State otherwise by declaring a pair in
+decimal degrees to \code{coords} (coarsened), giving the column the action
+\code{drop}, or -- having decided the coordinate is not sensitive --
+setting this to \code{TRUE}, which is recorded on the recipe. With \code{scramble} or
+\code{noise} the call runs, but \code{\link[=audit_mask]{audit_mask()}} grades a column with a coordinate
+name HIGH and the clone is not written. \code{\link[=mask_set]{mask_set()}} takes neither \code{coords}
+nor this argument: drop the columns there.}
 
 \item{allow_kept_outcome}{Single logical. In collaborate mode an outcome
 with the action \code{keep} carries its real values beside the re-simulated
@@ -232,14 +263,15 @@ draws each numeric or date column independently from its 1st
 percentile, deciles and 99th percentile, interpolated linearly, so every
 draw lies between the 1st and 99th percentiles. Whole numbers stay
 whole, and the rounding can take a value just outside those
-percentiles. A column with fewer than 12 finite values takes the
+percentiles. For a column constant within a design unit, the percentiles
+are those of the unit values, so a unit with few rows counts as much as a
+large one. A column with fewer than 12 distinct finite values takes the
 standard draw (see Details). \code{"standard"} reads only the column's type
 and draws on a fixed
 scale: a proportion from Beta(2, 2), a non-negative number from
 Gamma(2, 1), other numbers from N(0, 1), 0/1 values from Bernoulli(0.5),
 counts from Poisson(5) and dates uniformly within the year 2000.
-Columns with the same type flags draw the same values under one seed,
-whatever their means. Categorical columns are drawn uniformly over their
+The means and spreads of the real values play no part. Categorical columns are drawn uniformly over their
 levels either way.}
 
 \item{quiet}{Single logical. \code{TRUE} silences the \code{masque_mode_downgrade}
@@ -261,7 +293,8 @@ name, is an error.}
 }
 \value{
 A \code{masque} S7 object. Use \code{\link[=synthetic]{synthetic()}} and \code{\link[=recipe]{recipe()}} to
-extract the components.
+extract the components. The synthetic table is a new \code{data.table}, with
+no key, index or other table attribute of \code{df}.
 }
 \description{
 Takes one data frame and a user-edited \code{roles} table (from
@@ -290,7 +323,12 @@ integers) and runs \code{\link[=audit_mask]{audit_mask()}} automatically. Null m
 too. In both, a HIGH finding is
 raised as a classed warning (\code{masque_high_leakage}) and blocks the
 package-managed writers (\code{\link[=masque]{masque()}}'s \code{out}, \code{\link[=write_set]{write_set()}}) until it
-is resolved or explicitly overridden. Which columns are aliased,
+is resolved or explicitly overridden. A scrambled number is a real value
+of its column, or close to one, and columns keep their relations. A scrambled
+date is a real one, on another row. In both modes a clone that holds such
+numbers or dates raises \code{masque_real_values}. Closely related columns can show
+values that belong together in a real row, and the audit does not check
+that. Which columns are aliased,
 kept, or dropped is decided by the \code{action} column of \code{roles} -
 \code{\link[=propose_roles]{propose_roles()}} resolves mode-appropriate defaults, so the table
 you reviewed is the plan that runs.
@@ -304,7 +342,10 @@ owner. masque informs that decision. It does not make it.
 
 
 \describe{
-\item{\code{keep}}{Byte-identical pass-through, in every mode.}
+\item{\code{keep}}{The column passes through with its values, class, factor
+levels, time zone and units. Other attributes, such as variable labels,
+are left out. \code{clean = "auto"} trims blanks around labels
+first.}
 \item{\code{scramble}}{Numeric outcome / covariate columns are
 re-simulated jointly via a Gaussian copula on the global Pearson
 covariance, with empirical-quantile marginals. Categorical, date,
@@ -318,29 +359,39 @@ text, and \code{\link[=unmask]{unmask()}} restores its exact values), categorica
 covariates \verb{<col>_LNNN}, design labels \verb{<col>_DNNN} (in place -
 structure intact), ids \verb{<col>_INNN} (in place - row linkage
 intact), text values \verb{<col>_TNNN}. A key \code{\link[=mask_set]{mask_set()}} shares across
-tables becomes \verb{<col>_KNNN}. \code{NNN} has at least three digits.}
-\item{\code{drop}}{Column excluded from the synthetic, in every mode.}
+tables becomes \verb{<col>_KNNN}. \code{NNN} has at least three digits, and
+\verb{<col>} is the alias of the name when \code{alias_names} hides it.}
+\item{\code{drop}}{Column excluded from the synthetic, in every mode. In a set,
+a column named in the \code{links} of \code{\link[=mask_set]{mask_set()}} stays as a coded key.}
 \item{\code{noise}}{Outcome, covariate and date columns only. The column is
 replaced by independent draws, row by row, that use nothing from its
 values except a coarse summary (see \code{noise}). Categorical columns are
 drawn uniformly over their levels, which are replaced by codes
 \verb{<col>_LNNN}. A logical column stays logical and is drawn uniformly
 over the values it holds, so a logical that is always \code{TRUE} stays
-\code{TRUE} (with a \code{masque_noise_single_value} warning, as for a numeric
-column with one observed value). A column constant within a design
-unit gets one draw per unit. The default for these roles in null
-mode.}
+\code{TRUE} (with a \code{masque_noise_single_value} warning). A column constant
+within a design unit gets one draw per unit. The default for these
+roles in null mode.}
 }
 
-Summary noise needs at least 12 finite values, since eleven or fewer are
-recovered exactly from the eleven summary points. A shorter numeric, date
-or logical noise column takes the standard draw instead, with a
-\code{masque_noise_small_sample} warning; for a column constant within a
-design unit the count is of units with an observed value.
+An ordered factor whose levels are replaced by codes is an unordered factor
+in the clone and after \code{\link[=apply_recipe]{apply_recipe()}}, because codes are given out at
+random. \code{\link[=unmask]{unmask()}} restores the order. Use \code{keep} if your code depends on
+the order.
 
-The NA mask of every retained column is preserved cell-by-cell, and
-\code{NaN}, \code{Inf} and \code{-Inf} cells are kept in place like the missing cells.
-A \code{POSIXlt} column is returned as \code{POSIXct}. An \code{integer64} column that
+Summary noise needs at least 12 distinct finite values, since eleven or
+fewer are recovered exactly from the eleven summary points. A numeric or
+date column with fewer takes the standard draw instead, which is on a fixed
+scale and ignores the values (see \code{noise}), with a
+\code{masque_noise_small_sample} warning. A score from 1 to 5 is such a column,
+however many rows it has, and its clone can leave the range 1 to 5. For a
+column constant within a design unit, the values counted are those of the
+units. A logical column needs 12 observed cells.
+
+The NA mask of every retained column is preserved cell-by-cell. A \code{NaN} cell
+counts as missing and becomes \code{NA}. In a noise column \code{Inf} and \code{-Inf} cells
+also stay in place. Convert a
+\code{POSIXlt} column with \code{\link[=as.POSIXct]{as.POSIXct()}} first. An \code{integer64} column that
 would be read (any action other than \code{keep} or \code{drop}) is refused with
 \code{masque_integer64_refusal}; convert it with \code{as.numeric()} or
 \code{as.character()} first. RNG state is preserved across the call. Null
@@ -349,7 +400,7 @@ collaborate clone made with the same seed are not paired row by row.
 }
 
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r <- set_role(r, "Sepal.Length", role = "outcome")
 m <- mask(iris, r, seed = 1)
 head(synthetic(m))

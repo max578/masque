@@ -1,3 +1,94 @@
+# masque 0.18.1
+
+This release fixes bugs that could leave more of the original data in a clone
+than documented, or give a wrong result without a warning. If you shared a clone
+made with 0.18.0 or earlier, make a new one.
+
+## Breaking changes
+
+* Collaborate mode codes the real names of places: text labels in a column named
+  as a site, trial or environment. A place column that detection is unsure of,
+  such as `farm`, is coded with its rows shuffled, and a warning gives the
+  `set_role()` call that keeps the layout. The action `keep` shows the names.
+* In null and collaborate mode you confirm a treatment or kept design column
+  that only `detect_design()` suggests, such as `gen`. The same warning gives
+  the call.
+* A call without `seed` draws a fresh 256-bit key, which the recipe holds, so
+  `set.seed()` no longer repeats a clone. An integer seed can be found by trying
+  them all: do not use one for a clone you will share. Many clones differ from
+  those of 0.18.0 under the same integer seed. Saved recipes still work.
+* `mask_set()` links fewer columns by itself: no simulated numbers, and no
+  categorical covariates in null and collaborate mode. Name other keys in
+  `links`. It drops a shared column that you drop or whose name suggests
+  personal data, unless `links` names it.
+* A new `masque_real_values` warning names the scrambled numbers and dates
+  of a collaborate clone, or of a default clone where you set that action. The
+  numbers are real values or close to them, and the dates are real ones in a new
+  order. Where columns are closely related, such as a
+  disease and the marker that decides it, many pairs in the clone belong to one
+  real person, and `audit_mask()` does not check this. Use the default mode for
+  a clone you will share.
+* `audit_mask()` finds whole real rows in a collaborate clone whose numbers were
+  jittered, as with one yield in three units. Such a clone is graded high and
+  not written. It misses them where a further column differs or one value is
+  very common. Clones of two closely related measurements, or of several related
+  0/1 columns or rating scores stored as numbers, are often refused too. Use the
+  action `noise` or the default mode, or pass `allow_high = TRUE` after your own
+  review.
+* These calls now stop: a name in `alias_names` or `links` that does not exist
+  or cannot be linked, coordinates that are not degrees, an infinite event
+  time or status, an `on_land` value that
+  is not `TRUE`, `FALSE` or a function, an unknown key in `coords`, and a
+  scrambled column with one to four observed values in null and collaborate
+  mode.
+* An ordered factor is unordered in a default clone. `unmask()` gives the order
+  back.
+* `conform_table(types = "auto")` no longer turns text timestamps into dates.
+
+## Behaviour changes
+
+* Event times in a default clone are drawn from a summary. About three quarters
+  of them were real follow-up times.
+* A numeric or date column with fewer than 12 distinct values takes the standard
+  draw in a default clone. Such a column could come back almost unchanged.
+* More names are read as coordinates or identifiers and dropped, such as `long`,
+  `site_lat` and `PatientID`.
+* A conditional collaborate clone no longer follows the mean of a design level
+  with fewer than three observed values, or of a treatment level with one.
+* The clone shows a value shared by all rows of a site, such as rainfall, when
+  there are few sites or few values. The warning and `audit_mask()` now say so.
+  Whole numbers over five or more sites show almost exactly, without this
+  warning. The action `noise` or `drop` hides them.
+* New warnings name tables that are not linked, one position in several `by`
+  groups, old files left by `write_set()`, and tables unknown to `unmask()`.
+
+## Bug fixes
+
+* `audit_mask()` grades a label high when all its rows are one real row listed
+  again, or when the factor has an unused level. It misses repeated rows that
+  differ in any column or that no other covariate or outcome tells apart.
+* `audit_mask(m, original = )` audits the clone again. It returned the stored
+  audit. A dropped column no longer counts against a clone.
+* The clone no longer inherits the keys, indices and attributes of a
+  `data.table`, which could give away the row order.
+* Roles proposed in one mode and used in another keep the coding of environments
+  and the dropping of personal data, and no longer pair the wrong rows in a set.
+* A key gives the same codes in every session, whatever its sort order.
+* Keys stored as integer in one table and decimal in another join, and numeric
+  ids of 16 digits or more are no longer merged.
+* Local and collaborate clones keep the correlations of 0/1 columns, which came
+  out 20 to 60 per cent too weak.
+* `Inf` and blank labels no longer become missing.
+* `NA` as a factor level, row names, and dropped columns with `alias_names` no
+  longer stop a call.
+* Text in braces in a name is printed, not run as code.
+
+## Other changes
+
+* openssl is now an import. It supplies the random keys.
+* Help pages, README and vignettes are corrected where they did not match what
+  the functions do.
+
 # masque 0.18.0
 
 ## Breaking changes

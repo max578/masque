@@ -32,7 +32,7 @@ shared_map_for <- function(seed) {
   s <- .perm_set()
   roles <- .perm_roles(s)
   set.seed(seed)
-  groups <- .resolve_links(s, roles, links = NULL, mode = "collaborate")
+  groups <- .resolve_links(s, roles, links = NULL, mode = "collaborate")$groups
   built <- .build_shared_maps(s, roles, groups, mode = "collaborate")
   built$shared_by_table$trials$gen
 }

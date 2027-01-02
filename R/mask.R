@@ -25,7 +25,12 @@
 #' too. In both, a HIGH finding is
 #' raised as a classed warning (`masque_high_leakage`) and blocks the
 #' package-managed writers ([masque()]'s `out`, [write_set()]) until it
-#' is resolved or explicitly overridden. Which columns are aliased,
+#' is resolved or explicitly overridden. A scrambled number is a real value
+#' of its column, or close to one, and columns keep their relations. A scrambled
+#' date is a real one, on another row. In both modes a clone that holds such
+#' numbers or dates raises `masque_real_values`. Closely related columns can show
+#' values that belong together in a real row, and the audit does not check
+#' that. Which columns are aliased,
 #' kept, or dropped is decided by the `action` column of `roles` -
 #' [propose_roles()] resolves mode-appropriate defaults, so the table
 #' you reviewed is the plan that runs.
@@ -38,7 +43,10 @@
 #' @section Behaviour by action:
 #'
 #' \describe{
-#'   \item{`keep`}{Byte-identical pass-through, in every mode.}
+#'   \item{`keep`}{The column passes through with its values, class, factor
+#'     levels, time zone and units. Other attributes, such as variable labels,
+#'     are left out. `clean = "auto"` trims blanks around labels
+#'     first.}
 #'   \item{`scramble`}{Numeric outcome / covariate columns are
 #'     re-simulated jointly via a Gaussian copula on the global Pearson
 #'     covariance, with empirical-quantile marginals. Categorical, date,
@@ -52,29 +60,39 @@
 #'     covariates `<col>_LNNN`, design labels `<col>_DNNN` (in place -
 #'     structure intact), ids `<col>_INNN` (in place - row linkage
 #'     intact), text values `<col>_TNNN`. A key [mask_set()] shares across
-#'     tables becomes `<col>_KNNN`. `NNN` has at least three digits.}
-#'   \item{`drop`}{Column excluded from the synthetic, in every mode.}
+#'     tables becomes `<col>_KNNN`. `NNN` has at least three digits, and
+#'     `<col>` is the alias of the name when `alias_names` hides it.}
+#'   \item{`drop`}{Column excluded from the synthetic, in every mode. In a set,
+#'     a column named in the `links` of [mask_set()] stays as a coded key.}
 #'   \item{`noise`}{Outcome, covariate and date columns only. The column is
 #'     replaced by independent draws, row by row, that use nothing from its
 #'     values except a coarse summary (see `noise`). Categorical columns are
 #'     drawn uniformly over their levels, which are replaced by codes
 #'     `<col>_LNNN`. A logical column stays logical and is drawn uniformly
 #'     over the values it holds, so a logical that is always `TRUE` stays
-#'     `TRUE` (with a `masque_noise_single_value` warning, as for a numeric
-#'     column with one observed value). A column constant within a design
-#'     unit gets one draw per unit. The default for these roles in null
-#'     mode.}
+#'     `TRUE` (with a `masque_noise_single_value` warning). A column constant
+#'     within a design unit gets one draw per unit. The default for these
+#'     roles in null mode.}
 #' }
 #'
-#' Summary noise needs at least 12 finite values, since eleven or fewer are
-#' recovered exactly from the eleven summary points. A shorter numeric, date
-#' or logical noise column takes the standard draw instead, with a
-#' `masque_noise_small_sample` warning; for a column constant within a
-#' design unit the count is of units with an observed value.
+#' An ordered factor whose levels are replaced by codes is an unordered factor
+#' in the clone and after [apply_recipe()], because codes are given out at
+#' random. [unmask()] restores the order. Use `keep` if your code depends on
+#' the order.
 #'
-#' The NA mask of every retained column is preserved cell-by-cell, and
-#' `NaN`, `Inf` and `-Inf` cells are kept in place like the missing cells.
-#' A `POSIXlt` column is returned as `POSIXct`. An `integer64` column that
+#' Summary noise needs at least 12 distinct finite values, since eleven or
+#' fewer are recovered exactly from the eleven summary points. A numeric or
+#' date column with fewer takes the standard draw instead, which is on a fixed
+#' scale and ignores the values (see `noise`), with a
+#' `masque_noise_small_sample` warning. A score from 1 to 5 is such a column,
+#' however many rows it has, and its clone can leave the range 1 to 5. For a
+#' column constant within a design unit, the values counted are those of the
+#' units. A logical column needs 12 observed cells.
+#'
+#' The NA mask of every retained column is preserved cell-by-cell. A `NaN` cell
+#' counts as missing and becomes `NA`. In a noise column `Inf` and `-Inf` cells
+#' also stay in place. Convert a
+#' `POSIXlt` column with [as.POSIXct()] first. An `integer64` column that
 #' would be read (any action other than `keep` or `drop`) is refused with
 #' `masque_integer64_refusal`; convert it with `as.numeric()` or
 #' `as.character()` first. RNG state is preserved across the call. Null
@@ -106,8 +124,19 @@
 #'   mode warns with `masque_too_few_rows`. A logical noise column counts,
 #'   since it is drawn over the values it holds. Kept, aliased and dropped
 #'   columns are not re-simulated, and factor and character noise draws
-#'   codes only, so a short lookup table of those masks in any mode.
-#' @param seed Optional integer for reproducibility.
+#'   codes only, so a short lookup table of those masks in any mode. The same
+#'   refusal covers a longer table in which a scrambled column has only one to
+#'   four observed values.
+#' @param seed `NULL` (default), an integer, or the key of an earlier recipe.
+#'   With `NULL` each call draws a fresh 256-bit key from the operating system,
+#'   so two calls give two clones, whatever `set.seed()` was called before. The
+#'   recipe holds the key; pass it as `seed` to repeat the clone
+#'   ([reveal_maps()] shows it). An integer repeats the clone for the same
+#'   generator kind (see [RNGkind()]) and, where labels mix case or hold
+#'   punctuation, in a session that sorts text the same way
+#'   (`Sys.getlocale("LC_COLLATE")`). It can also be found from the clone
+#'   alone, and then gives away every alias map. Use one only for a clone that
+#'   stays with the owner.
 #' @param clean Label and column-name hygiene before masking, passed to
 #'   [clean_table()]: one of `"auto"` (default - trim whitespace and
 #'   report near-duplicate labels), `"report"` (report only), or `"off"`
@@ -144,8 +173,11 @@
 #'   thin to synthesise. The ladder then drops design columns, in the order
 #'   set by `ladder`, until the cells hold at least five rows; treatment
 #'   columns are never dropped. Whatever remains below that floor is pooled
-#'   into a global fallback. The rung reached is recorded on the recipe as
-#'   `conditioning_used`, the columns given up as `conditioning_dropped`,
+#'   into a global fallback. In null and collaborate mode a column with fewer
+#'   than five observed values in a stratum is drawn from the whole column
+#'   there, with a `masque_conditional_sparse` warning. The rung reached is
+#'   recorded on the recipe as `conditioning_used`, the columns given up as
+#'   `conditioning_dropped`,
 #'   the pooled share as `fallback_frac`, and any coarsening or residual
 #'   pooling raises a classed `masque_conditional_degraded` warning --
 #'   including the case where no treatment or design column survives at
@@ -192,7 +224,8 @@
 #' @param coords Optional geographic-coordinate declaration. Supply one or more
 #'   latitude/longitude pairs and each is coarsened in place by an on-land
 #'   jitter (see [jitter_coordinates()]) instead of being copula-scrambled into
-#'   implausible locations. A pair is a named vector `c(lat = "lat_col",
+#'   implausible locations. The values must be decimal degrees. Eastings and
+#'   northings in metres are refused. A pair is a named vector `c(lat = "lat_col",
 #'   lon = "lon_col")` or a named list that also carries jitter parameters
 #'   (`by`, `method`, `min_km`, `max_km`, `sd_km`, `on_land`); a single pair
 #'   may be passed bare, and several pairs as a list of pairs. Defaults to a
@@ -207,16 +240,17 @@
 #'   grouping it was coarsened under, and [apply_recipe()] retargets to the real
 #'   coordinates. Several published jitters of the same point average toward
 #'   it: keep the seed, which the recipe records, and do not publish more than
-#'   one jittered release of the same sites. A seed has 31 bits: where a clone
-#'   shows site labels and holds two pairs at one place, it can be found by search.
+#'   one jittered release of the same sites. An integer seed has 31 bits: where a
+#'   clone shows site labels and holds two pairs at one place, it can be found by
+#'   search.
 #' @param events Optional linked time-to-event outcomes. One spec per group of
 #'   linked events, `list(time = c(...), status = c(...))`, with the time and
 #'   status columns listed in the order the events occur; pass several specs
-#'   as a list. Every column must have role `outcome` and action `scramble`,
-#'   times must be numeric and in order in `df`, status columns must hold
-#'   whole-numbered codes, and none may be missing. The times are turned into
+#'   as a list. Every column must have role `outcome` and action `scramble` or
+#'   `noise`, times must be numeric and in order in `df`, status columns must hold
+#'   whole-numbered codes, and none may be missing or infinite. The times are turned into
 #'   gaps between successive events, the rows' status patterns are permuted
-#'   (within treatment when `conditional = TRUE`), and the gaps are
+#'   (within treatment when `conditional = TRUE`), and scrambled gaps are
 #'   re-simulated within each status pattern by the empirical copula, then
 #'   summed back into times. Times therefore stay ordered, a gap that every
 #'   row of a pattern holds at zero stays zero, and the count of each status
@@ -229,7 +263,14 @@
 #'   rows were capped. A pattern with fewer than five rows draws each of its
 #'   free gaps from every pattern in which that gap is free, with a
 #'   `masque_events_pooled` warning; when no other pattern has the gap free,
-#'   `mask()` stops. No hazard model is fitted and no covariate-to-event
+#'   `mask()` stops.
+#'
+#'   With the action `noise`, the default in null mode, each gap is drawn as
+#'   noise instead, over all the rows whose status pattern has it, from its own
+#'   summary or on the standard scale (see `noise`). The times stay ordered, a
+#'   gap that is zero in a pattern stays zero, and no time is capped. The status
+#'   patterns are the real ones, moved between rows, so the clone shows how many
+#'   rows have each pattern. In both cases no hazard model is fitted and no covariate-to-event
 #'   relation is kept.
 #' @param grain Single logical (default `TRUE`). Synthesise each column at
 #'   its **grain**: a scrambled covariate, outcome or date column, or an
@@ -250,8 +291,13 @@
 #'   treatment when `conditional = TRUE`. In local mode the unit values are
 #'   drawn from the original unit values. In collaborate mode a grain with
 #'   fewer than five units is synthesised row by row instead, with a
-#'   `masque_grain_small_units` warning, because resampling that few real
-#'   values would disclose them. Each grain is recorded on the recipe
+#'   `masque_grain_small_units` warning. That does not hide the values: the
+#'   clone still shows the few real ones, and [audit_mask()] grades a scrambled
+#'   column of that kind medium. Decimal numbers with fewer than five different
+#'   values over more units get the same warning and grade, and show roughly.
+#'   Whole numbers show almost exactly, and over five or more units they get
+#'   neither. Use the action `noise` or `drop` to hide them.
+#'   Each grain is recorded on the recipe
 #'   (`grain`) with a line in its warnings. `FALSE` synthesises every column
 #'   row by row, as masque 0.15 did; detected grains are still recorded.
 #'   Coordinates declared to `coords`, `events` columns and linked columns
@@ -260,10 +306,13 @@
 #'   a real coordinate, so by default `mask()` **stops** when a column whose
 #'   name says coordinate (`gps`, `lat`, `lon`, `easting`, ...) would be
 #'   written through unmasked, and warns when a column detected only by the
-#'   shape of its values would be. State otherwise by declaring the pair to
-#'   `coords` (coarsened), giving the column a masking action (`drop` or
-#'   `scramble`), or -- having decided the coordinate is not sensitive --
-#'   setting this to `TRUE`, which is recorded on the recipe.
+#'   shape of its values would be. State otherwise by declaring a pair in
+#'   decimal degrees to `coords` (coarsened), giving the column the action
+#'   `drop`, or -- having decided the coordinate is not sensitive --
+#'   setting this to `TRUE`, which is recorded on the recipe. With `scramble` or
+#'   `noise` the call runs, but [audit_mask()] grades a column with a coordinate
+#'   name HIGH and the clone is not written. [mask_set()] takes neither `coords`
+#'   nor this argument: drop the columns there.
 #' @param allow_kept_outcome Single logical. In collaborate mode an outcome
 #'   with the action `keep` carries its real values beside the re-simulated
 #'   columns, so [audit_mask()] grades it HIGH and the collaborate write gate
@@ -275,14 +324,15 @@
 #'   percentile, deciles and 99th percentile, interpolated linearly, so every
 #'   draw lies between the 1st and 99th percentiles. Whole numbers stay
 #'   whole, and the rounding can take a value just outside those
-#'   percentiles. A column with fewer than 12 finite values takes the
+#'   percentiles. For a column constant within a design unit, the percentiles
+#'   are those of the unit values, so a unit with few rows counts as much as a
+#'   large one. A column with fewer than 12 distinct finite values takes the
 #'   standard draw (see Details). `"standard"` reads only the column's type
 #'   and draws on a fixed
 #'   scale: a proportion from Beta(2, 2), a non-negative number from
 #'   Gamma(2, 1), other numbers from N(0, 1), 0/1 values from Bernoulli(0.5),
 #'   counts from Poisson(5) and dates uniformly within the year 2000.
-#'   Columns with the same type flags draw the same values under one seed,
-#'   whatever their means. Categorical columns are drawn uniformly over their
+#'   The means and spreads of the real values play no part. Categorical columns are drawn uniformly over their
 #'   levels either way.
 #' @param quiet Single logical. `TRUE` silences the `masque_mode_downgrade`
 #'   warning raised when a roles table prepared for `"null"` or
@@ -299,10 +349,11 @@
 #'   name, is an error.
 #'
 #' @return A `masque` S7 object. Use [synthetic()] and [recipe()] to
-#'   extract the components.
+#'   extract the components. The synthetic table is a new `data.table`, with
+#'   no key, index or other table attribute of `df`.
 #'
 #' @examples
-#' r <- propose_roles(iris)
+#' r <- propose_roles(iris, detect = FALSE)
 #' r <- set_role(r, "Sepal.Length", role = "outcome")
 #' m <- mask(iris, r, seed = 1)
 #' head(synthetic(m))
@@ -341,7 +392,7 @@ mask <- function(df,
     dot_names <- names(list(...))
     dot_names <- dot_names[nzchar(dot_names)]
     unused <- if (length(dot_names)) {
-      paste0(" ", paste0("`", dot_names, "`", collapse = ", "))
+      .cli_literal(paste0(" ", paste0("`", dot_names, "`", collapse = ", ")))
     } else {
       ""
     }
@@ -354,6 +405,7 @@ mask <- function(df,
 
   # Undo any RNG change made inside mask() on exit, whichever path made it.
   withr::local_preserve_seed()
+  seed <- .resolve_seed(seed)
 
   # A plan fills the arguments the call leaves out.
   plan <- NULL
@@ -376,6 +428,9 @@ mask <- function(df,
     if (missing(grain)) grain <- plan@grain
     if (missing(alias_names)) alias_names <- plan@alias_names
   }
+
+  # Only mask_set() passes a cleaning record.
+  in_set <- !is.null(.cleaning)
 
   # A conformance object carries its own cleaning and the judged decisions;
   # both go on the recipe so apply_recipe() can replay them.
@@ -477,6 +532,7 @@ mask <- function(df,
     df <- .as_owned_dt(df)
   }
   name_map <- .cleaning$name_map
+  given_cols <- roles$col
   roles <- .align_roles_cols(roles, name_map, names(df))
   cleaning_rec <- if (length(name_map) || length(.cleaning$level_fixes) ||
     .near_dup_count(.cleaning) > 0L) {
@@ -492,6 +548,16 @@ mask <- function(df,
     roles_validate(roles, df, mode = mode),
     masque_mode_downgrade = function(w) {
       if (isTRUE(quiet)) invokeRestart("muffleWarning")
+    },
+    masque_detected_role_not_applied = function(w) {
+      # The printed call has to name the column as the owner's table does.
+      cols <- given_cols[match(w$cols, roles$col)]
+      if (!identical(cols, w$cols)) {
+        .warn_detected_not_applied(
+          cols, w$suggested, mode, actions = w$actions
+        )
+        invokeRestart("muffleWarning")
+      }
     }
   )
   roles <- roles[match(names(df), roles$col), , drop = FALSE]
@@ -515,7 +581,9 @@ mask <- function(df,
       class = c("masque_bad_allow_unmasked_coords_refusal", "orchestra_refusal")
     )
   }
-  .guard_unmasked_coords(df, roles, coord_cols, allow_unmasked_coords)
+  .guard_unmasked_coords(
+    df, roles, coord_cols, allow_unmasked_coords, in_set = in_set
+  )
   if (!is.logical(allow_kept_outcome) || length(allow_kept_outcome) != 1L ||
     is.na(allow_kept_outcome)) {
     cli::cli_abort(
@@ -525,7 +593,10 @@ mask <- function(df,
   }
   .refuse_integer64(df, roles)
   warnings_acc <- c(
-    warnings_acc, .check_row_floor(df, roles, mode, event_specs)
+    warnings_acc, .check_row_floor(
+      df, roles[!roles$col %in% names(.shared_maps), , drop = FALSE], mode,
+      event_specs
+    )
   )
 
   # Columns constant within a design unit are synthesised once per unit.
@@ -534,11 +605,17 @@ mask <- function(df,
     .detect_grain(
       df, roles, exclude = c(coord_cols, event_cols, names(.shared_maps))
     ),
-    grain, mode, roles
+    grain, mode, roles, df
   )
   warnings_acc <- c(warnings_acc, grain_res$lines)
 
   opts <- mode_defaults(mode)
+
+  # Codes start with the name their column has in the clone.
+  column_name_map <- .build_column_name_map(
+    roles$col[roles$action != "drop" | roles$col %in% names(.shared_maps)],
+    alias_names
+  )
 
   # With nothing to condition on, a conditional clone uses the global copula.
   conditioning_cols <- .resolve_conditioning(conditional, roles)
@@ -560,7 +637,8 @@ mask <- function(df,
     .mask_orchestrate(
       df, roles, mode, opts, .shared_maps, conditional, conditioning_cols,
       ladder,
-      events = event_specs, grain = grain_res$groups, noise = noise
+      events = event_specs, grain = grain_res$groups, noise = noise,
+      column_name_map = column_name_map
     )
   )
   synth <- result$synth
@@ -663,7 +741,7 @@ mask <- function(df,
       masque_version  = as.character(utils::packageVersion("masque")),
       created_at      = Sys.time(),
       mode            = mode,
-      seed            = if (is.null(seed)) NULL else as.integer(seed),
+      seed            = if (is.integer(seed)) seed,
       roles           = .strip_roles_provenance(as.data.frame(roles)),
       conditional     = conditional,
       conditioning_used = conditioning_used,
@@ -673,6 +751,7 @@ mask <- function(df,
       storage_classes = list(),
       factor_meta     = list(),
       coords          = coord_reports,
+      events          = event_reports,
       grain           = grain_res$groups,
       allow_kept_outcome = allow_kept_outcome,
       warnings        = character(),
@@ -708,8 +787,23 @@ mask <- function(df,
     }
   }
 
+  shown <- .real_value_cols(
+    roles, df, mode,
+    moved = c(coord_cols, names(.shared_maps)),
+    status = unlist(lapply(event_specs, `[[`, "status")), name_map = name_map
+  )
+  if (any(lengths(shown))) {
+    warning(warningCondition(
+      .real_values_line(shown$numbers, shown$dates, mode),
+      class = "masque_real_values"
+    ))
+    warnings_acc <- c(
+      warnings_acc,
+      .real_values_line(shown$numbers, shown$dates, mode, full = TRUE)
+    )
+  }
+
   # Alias column names after the audit, which reads the real names.
-  column_name_map <- .build_column_name_map(names(synth), alias_names)
   if (!is.null(column_name_map)) {
     nm <- names(synth)
     hits <- nm %in% names(column_name_map)
@@ -734,7 +828,8 @@ mask <- function(df,
     masque_version    = as.character(utils::packageVersion("masque")),
     created_at        = Sys.time(),
     mode              = mode,
-    seed              = if (is.null(seed)) NULL else as.integer(seed),
+    seed              = if (is.integer(seed)) seed,
+    key               = if (is.character(seed)) seed else character(),
     roles             = .strip_roles_provenance(as.data.frame(roles)),
     conditional       = conditional,
     ladder            = ladder,
@@ -757,24 +852,20 @@ mask <- function(df,
     noise             = noise,
     warnings          = warnings_acc,
     content_fp        = .content_fingerprint(df),
-    integrity_fp      = digest::digest(is.na(df), algo = "sha256")
+    integrity_fp      = .na_fingerprint(df)
   )
   if (!is.null(plan)) {
     rec@owner_key <- .new_owner_key()
-    if (!length(rec@owner_key)) {
-      warning(warningCondition(
-        "No system random source was found, so this recipe holds no key for the owner's controls. Install openssl, or pass a private `seed` to controls().",
-        class = "masque_owner_key_unavailable"
-      ))
-    }
     rec@plan <- .plan_resolve(plan, df, roles, rec, list(
       coords = coords, events = events, conditional = conditional_declared,
       ladder = ladder, grain = grain, alias_names = alias_names
     ))
   }
 
+  # The clone leaves as a new table: the working copy still holds the key,
+  # indices and attributes of the source.
   masque_obj(
-    synthetic = .as_owned_dt(synth),
+    synthetic = .bare_table(synth),
     recipe    = rec,
     mode      = mode,
     audit     = audit_tbl
@@ -872,7 +963,8 @@ mask <- function(df,
                               conditioning_cols = character(),
                               ladder = "hierarchy",
                               events = list(), grain = list(),
-                              noise = "summary") {
+                              noise = "summary", column_name_map = NULL) {
+  code_name <- function(col) column_name_map[[col]] %||% col
   synth <- df
   level_maps <- list()
   warnings <- character()
@@ -921,8 +1013,18 @@ mask <- function(df,
           x_num - shift, conditional_report$groups, shifts$inflate
         ),
         conditional_report$groups,
-        min_stratum = .MIN_STRATUM
+        min_stratum = .MIN_STRATUM,
+        protect = .shareable_mode(mode)
       )
+      if (.shareable_mode(mode)) {
+        msg <- .sparse_strata_message(
+          x_num, conditional_report$groups, .MIN_STRATUM
+        )
+        if (!is.null(msg)) {
+          warning(warningCondition(msg, class = "masque_conditional_sparse"))
+          warnings <- c(warnings, msg)
+        }
+      }
       # Whole-valued columns are rounded in their own storage class; the range
       # is left alone, since clipping stacks cells on the real extremes.
       for (col in names(x_num_new)) {
@@ -957,7 +1059,7 @@ mask <- function(df,
   for (j in noise_idx) {
     col <- roles$col[j]
     res <- .noise_column(df[[col]], noise,
-      prefix = paste0(col, "_L"), name = col
+      prefix = paste0(code_name(col), "_L"), name = col
     )
     synth[[col]] <- res$x
     if (!is.null(res$map)) level_maps[[col]] <- res$map
@@ -971,17 +1073,19 @@ mask <- function(df,
       roles$col[role == "treatment" & action != "drop"], conditioning_cols
     )
     strata <- if (isTRUE(conditional) && length(trt_cols)) {
-      do.call(paste, c(lapply(.cols(df, trt_cols), as.character), sep = "/"))
+      do.call(paste, c(lapply(.cols(df, trt_cols), .level_key), sep = "/"))
     }
     for (spec in events) {
       ev <- .synthesise_events(
         df, spec, strata,
-        jitter = isTRUE(opts$jitter_numeric), min_stratum = .MIN_STRATUM
+        jitter = isTRUE(opts$jitter_numeric), min_stratum = .MIN_STRATUM,
+        noise = if (any(action[match(spec$time, roles$col)] == "noise")) noise
       )
       for (col in names(ev$columns)) {
         synth[[col]] <- ev$columns[[col]]
       }
       event_reports <- c(event_reports, list(ev$report))
+      warnings <- c(warnings, ev$notes)
     }
   }
 
@@ -1014,7 +1118,7 @@ mask <- function(df,
   n_trt_alias <- length(trt_alias_idx)
   for (j in trt_alias_idx) {
     col <- roles$col[j]
-    prefix <- if (n_trt_alias == 1L) "trt_" else paste0(col, "_trt_")
+    prefix <- if (n_trt_alias == 1L) "trt_" else paste0(code_name(col), "_trt_")
     res <- alias_levels(df[[col]], prefix = prefix)
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
@@ -1029,9 +1133,9 @@ mask <- function(df,
     if (is.numeric(x)) {
       # Integer-like ids are aliased through their character form; the
       # map records original numerals so unmask() restores them.
-      x <- as.character(x)
+      x <- .level_key(x)
     }
-    res <- alias_levels(x, prefix = paste0(col, tag))
+    res <- alias_levels(x, prefix = paste0(code_name(col), tag))
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
   }
@@ -1041,7 +1145,7 @@ mask <- function(df,
   for (j in cov_alias_idx) {
     col <- roles$col[j]
     perm <- synthesise_categorical_local(df[[col]])
-    res <- alias_levels(perm, prefix = paste0(col, "_L"))
+    res <- alias_levels(perm, prefix = paste0(code_name(col), "_L"))
     synth[[col]] <- res$x
     level_maps[[col]] <- res$map
   }
@@ -1049,7 +1153,8 @@ mask <- function(df,
   # Grained columns: one draw per unit, broadcast to the unit's rows.
   for (g in unit_groups) {
     res <- .synthesise_grain_group(
-      df, g, roles, jitter = isTRUE(opts$jitter_numeric), noise = noise
+      df, g, roles, jitter = isTRUE(opts$jitter_numeric), noise = noise,
+      code_name = code_name
     )
     for (col in names(res$columns)) {
       synth[[col]] <- res$columns[[col]]
@@ -1101,52 +1206,151 @@ mask <- function(df,
 # .conditioning_ladder().
 .MIN_STRATUM <- 5L
 
-# Internal: below .MIN_STRATUM rows a re-simulated column is the original
-# resampled, and a noise column's summary is close to the values themselves.
+# The columns of a clone that may be shared whose numbers are real values, or
+# close to them, and whose dates are real ones in a new order, under the owner's
+# own names. Event times count. A status code follows the declared events under
+# either action, so it does not.
+.real_value_cols <- function(roles, df, mode, moved = character(),
+                             status = character(), name_map = NULL) {
+  if (!.shareable_mode(mode)) {
+    return(list(numbers = character(), dates = character()))
+  }
+  open <- roles$action == "scramble" &
+    roles$role %in% c("covariate", "outcome", "date") &
+    !roles$col %in% c(moved, status)
+  pick <- function(kinds) {
+    cols <- roles$col[open & roles$kind %in% kinds]
+    cols <- cols[!vapply(cols, function(cl) all(is.na(df[[cl]])), NA)]
+    hit <- match(cols, name_map)
+    ifelse(is.na(hit), cols, names(name_map)[hit])
+  }
+  list(numbers = pick(.numeric_kinds()), dates = pick(.date_kinds()))
+}
+
+# `numbers` and `dates` hold column names or, for a set, one vector of them per
+# table. R prints 1000 bytes of a warning, so the advice comes first and long
+# lists are cut; `full = TRUE` names every column, for the recipe.
+.real_values_line <- function(numbers, dates, mode, full = FALSE) {
+  numbers <- .name_columns(numbers, full)
+  dates <- .name_columns(dates, full)
+  paste0(
+    if (identical(mode, "null")) {
+      "For a clone you will share, give these columns the action \"noise\"."
+    } else {
+      paste0(
+        "For a clone you will share, use the default mode, with no action ",
+        "\"scramble\" set by hand, or the action \"noise\" for these columns."
+      )
+    },
+    if (length(numbers)) {
+      paste0(
+        " Each number is a real value or close to one: ", numbers, ". Where ",
+        "columns are closely related, values that belong together in a real row ",
+        "can stay together, and audit_mask() does not check this."
+      )
+    },
+    if (length(dates)) {
+      paste0(" Each date is a real one, in a new order: ", dates, ".")
+    },
+    if (isTRUE(attr(numbers, "cut")) || isTRUE(attr(dates, "cut"))) {
+      " The warnings on the recipe name every column."
+    }
+  )
+}
+
+.name_columns <- function(cols, full, max_bytes = 180L) {
+  cols <- cols[lengths(cols) > 0L]
+  if (!length(cols)) {
+    return(NULL)
+  }
+  entries <- cols
+  if (is.list(cols)) {
+    entries <- sprintf(
+      "%s (%s)", names(cols), vapply(cols, paste, "", collapse = ", ")
+    )
+  }
+  text <- paste(entries, collapse = ", ")
+  if (full || nchar(text, "bytes") <= max_bytes) {
+    return(text)
+  }
+  if (is.list(cols)) {
+    entries <- sprintf(
+      "%s (%d %s)", names(cols), lengths(cols),
+      ifelse(lengths(cols) == 1L, "column", "columns")
+    )
+  }
+  # 40 characters are at most 160 bytes.
+  long <- nchar(entries) > 40L
+  entries[long] <- paste0(substr(entries[long], 1L, 37L), "...")
+  n <- max(1L, sum(cumsum(nchar(entries, "bytes") + 2L) <= max_bytes))
+  text <- paste(entries[seq_len(n)], collapse = ", ")
+  if (n < length(entries)) {
+    text <- paste0(text, " and ", length(entries) - n, " more")
+  }
+  structure(text, cut = TRUE)
+}
+
+# Below .MIN_STRATUM rows a re-simulated column is the original resampled, and a
+# noise column's summary is close to the values themselves. A scrambled column
+# with that few observed values is the same in a longer table.
 # Null and collaborate refuse, local warns; returns the recipe line.
 .check_row_floor <- function(df, roles, mode, events = list()) {
   n <- nrow(df)
+  measured <- !roles$role %in% c("treatment", "design")
+  scrambled <- roles$action == "scramble" & measured & roles$kind %in%
+    c(.numeric_kinds(), .categorical_kinds(), .date_kinds())
   if (n >= .MIN_STRATUM) {
-    return(character())
+    n_obs <- vapply(
+      roles$col[scrambled], function(cl) sum(!is.na(df[[cl]])), integer(1L)
+    )
+    resim <- names(n_obs)[n_obs > 0L & n_obs < .MIN_STRATUM]
+    lead <- paste0(
+      "{.field {resim}} {cli::qty(length(resim))}{?has/have} fewer than ",
+      "{(.MIN_STRATUM)} observed values and would be re-simulated."
+    )
+    said <- sprintf(
+      "%s: fewer than %d observed values",
+      paste(resim, collapse = ", "), .MIN_STRATUM
+    )
+  } else {
+    # Factor and character noise draws codes uniformly and discloses nothing;
+    # a logical is drawn over the values it holds, so it counts.
+    noise <- roles$action == "noise" & measured &
+      roles$kind %in% c(.numeric_kinds(), .date_kinds(), "logical")
+    resim <- unique(c(roles$col[scrambled | noise], unlist(lapply(
+      events, function(s) c(s$time, s$status)
+    ))))
+    lead <- paste0(
+      "{.arg df} has {n} row{?s}, fewer than {(.MIN_STRATUM)}, and ",
+      "{.field {resim}} would be re-simulated."
+    )
+    said <- sprintf(
+      "df has %d row%s, fewer than %d", n, if (n == 1L) "" else "s", .MIN_STRATUM
+    )
   }
-  # Factor and character noise draws codes uniformly and discloses nothing;
-  # a logical is drawn over the values it holds, so it counts.
-  resim <- roles$col[
-    ((roles$action == "scramble" &
-      roles$kind %in%
-        c(.numeric_kinds(), .categorical_kinds(), .date_kinds())) |
-      (roles$action == "noise" &
-        roles$kind %in% c(.numeric_kinds(), .date_kinds(), "logical"))) &
-      !roles$role %in% c("treatment", "design")
-  ]
-  resim <- unique(c(resim, unlist(lapply(events, function(s) {
-    c(s$time, s$status)
-  }))))
   if (!length(resim)) {
     return(character())
   }
   if (.shareable_mode(mode)) {
     cli::cli_abort(c(
-      paste0(
-        "{.arg df} has {n} row{?s}, fewer than {(.MIN_STRATUM)}, and ",
-        "{.field {resim}} would be re-simulated."
-      ),
+      lead,
       x = paste0(
         "A re-simulated column this short is the original values resampled, ",
         "so a clone meant to be shared would disclose them."
       ),
       i = paste0(
-        "Keep, alias or drop {cli::qty(length(resim))}{?that column/those ",
-        "columns}, or mask a table of at least {(.MIN_STRATUM)} rows."
+        "Drop {cli::qty(length(resim))}{?that column/those columns}, or mask ",
+        "a table that holds more values. `alias` hides labels, not numbers. ",
+        "`keep` would show {?its/their} real values."
       )
     ), class = c("masque_too_few_rows_refusal", "orchestra_refusal"))
   }
   msg <- sprintf(
     paste0(
-      "df has %d row%s, fewer than %d, so re-simulating %s resamples the ",
+      "%s, so re-simulating %s resamples the ",
       "original values; the clone is for owner development only."
     ),
-    n, if (n == 1L) "" else "s", .MIN_STRATUM, paste(resim, collapse = ", ")
+    said, paste(resim, collapse = ", ")
   )
   warning(warningCondition(msg, class = "masque_too_few_rows"))
   msg
@@ -1176,14 +1380,13 @@ mask <- function(df,
 }
 
 # Internal: relabel through a shared `original -> alias` map, keeping the
-# type. Numeric values are matched by their character form.
+# type. Numeric values are matched by their exact key.
 .relabel_with_map <- function(x, map) {
   if (is.factor(x)) {
-    new_chr <- unname(map[as.character(x)])
+    new_chr <- .map_lookup(map, as.character(x))
     return(factor(new_chr, levels = .clone_levels(map)))
   }
-  x_chr <- if (is.numeric(x)) as.character(x) else as.character(x)
-  ifelse(is.na(x_chr), NA_character_, unname(map[x_chr]))
+  .map_lookup(map, .level_key(x))
 }
 
 # Internal: validate `noise`, which picks the draw of the noise action.

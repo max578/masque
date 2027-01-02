@@ -10,10 +10,12 @@ audit_mask(m, original = NULL, print = TRUE)
 \item{m}{A \code{masque} object from \code{\link[=mask]{mask()}}, or a \code{masque_set} from
 \code{\link[=mask_set]{mask_set()}}.}
 
-\item{original}{Optional. Required when \code{m@audit} is NULL (typically
-in local mode). Used to recompute exact-match-pct etc. on demand.
-The original data frame for a \code{masque}; for a \code{masque_set}, a named
-list holding the original table of every table in the set.}
+\item{original}{Optional. The original data frame for a \code{masque}; for a
+\code{masque_set}, a named list holding the original table of every table in the
+set. When given, the audit is computed again from it. Without it the
+stored audit is returned. Required for a local-mode clone, which has no
+stored audit. It must be the table the clone was made from, which is not
+checked. The writers use the stored audit.}
 
 \item{print}{Logical; if TRUE (default), print a styled report.}
 }
@@ -25,8 +27,8 @@ named list of per-table audit data.tables, printed table by table.
 Returns a per-column audit data.table, with table-level checks attached, and
 prints a severity-grouped report.
 Auto-runs in \code{mode = "null"} and \code{mode = "collaborate"} at \code{\link[=mask]{mask()}} time and stores the
-result on the masque object (\code{m@audit}); for local-mode audits or
-explicit re-audits, pass the original data frame via \code{original}.
+result on the masque object (\code{m@audit}). Pass the original data frame via
+\code{original} to audit a local-mode clone, or to audit any clone again.
 A null-mode clone is graded on the same scale as a collaborate clone:
 wherever a rule below names collaborate mode, it applies to null mode too.
 }
@@ -39,7 +41,8 @@ Each row of the returned data.table holds:
 \item \code{kind}: storage kind.
 \item \code{leakage_class}: \code{low}, \code{medium}, or \code{high}.
 \item \code{n_unique_levels}: distinct non-NA values (categorical only).
-\item \code{freq_min}: minimum per-level frequency (categorical only).
+\item \code{freq_min}: minimum per-level frequency (categorical and linked
+columns only).
 \item \code{exact_match_pct}: percentage of synthetic cells equal to the
 original cell (numeric only; cell-by-cell).
 \item \code{na_pct}: percentage of NA cells in the original column.
@@ -71,7 +74,8 @@ text and linked columns are held fixed:
 \item \code{same_row_joint}: rows whose every content column equals the
 original row.
 \item \code{whole_row}: clone rows equal to some original row on every
-retained column.
+retained column. A number moved by the jitter of a collaborate clone is
+read at the precision the original was recorded to.
 \item \code{rare_cross}: in the cross of visible (not aliased) categorical
 covariates and outcomes, clone cells holding one row whose
 combination is also a single row in the original.
@@ -87,10 +91,19 @@ Classification heuristics:
 \item Outcome with action \code{keep} in collaborate -> \code{high}, or \code{medium}
 when \code{\link[=mask]{mask()}} was called with \code{allow_kept_outcome = TRUE}, which the
 recipe records.
+\item Free text left as it is or only shuffled in collaborate ->
+\code{medium}, since every real string is visible.
 \item Treatment unaliased in collaborate -> \code{high}. A numeric treatment
 (a dose) is aliased like a categorical one.
-\item Categorical covariate with a frequency-1 level in collaborate ->
-\code{high}.
+\item Categorical or linked covariate with a frequency-1 level in
+collaborate -> \code{high}. So is one with a level whose rows are all one real
+row listed again: they are equal on every column of the clone, and their
+other covariates and outcomes occur with no other level. Repeated rows
+are missed where those columns do not tell the row apart, as when
+every visit of a patient shows only a town and a sex, and where any
+column differs between the rows, such as a visit number.
+\item Covariate or outcome linked across the tables of a set, which
+\code{\link[=mask_set]{mask_set()}} does when \code{links} names it -> \code{medium}.
 \item Outcome with exact-match-pct > 1\\% in collaborate -> \code{medium}.
 \item Numeric covariate with exact-match-pct > 5\\% in collaborate ->
 \code{medium}.
@@ -102,17 +115,34 @@ construction; all three are graded on \code{excess_pct} instead.
 \item Content column whose \code{excess_pct} is at least 10 points and four
 binomial standard deviations in collaborate -> \code{medium}.
 \item Joint match excess of at least 20 points and four permutation
-standard deviations -> \code{high} (5 points -> \code{medium}); rare-cross
-excess of at least 3 cells and four standard deviations -> \code{high}
-(1 cell and three -> \code{medium}). In collaborate mode these verdicts
-raise \code{masque_high_leakage} and block package-managed writers; in
-local mode they are reported in the notes and graded \code{low}.
+standard deviations -> \code{high} (5 points -> \code{medium}). \code{whole_row}
+compares whole rows. It misses pairs and other parts of a real row, and
+whole rows where one value is very common, as with a rare yes. \code{\link[=mask]{mask()}}
+warns with \code{masque_real_values} when a clone can hold them.
+Rare-cross excess of at least 3 cells and four standard deviations -> \code{high}
+(1 cell and three -> \code{medium}). Two closely related
+measurements recorded to one decimal often reach \code{high}, because the
+clone repeats more real rows than a fresh sample would: give one the
+action \code{noise}, use the default mode, or review the clone and pass
+\code{allow_high = TRUE} to the writer. The chance share of \code{whole_row} and
+\code{same_row_joint} ignores the relation between columns, so three or more
+related yes/no columns (0/1), or rating scores stored as numbers, can
+reach \code{high} with no row copied; six strongly related ones often do. Use the default mode for such a table, or review the clone as
+above. In collaborate mode
+these verdicts raise \code{masque_high_leakage} and block package-managed
+writers; in local mode they are reported in the notes and graded \code{low}.
 \item Ignore column retained in local -> \code{low} (informational).
 }
 
 A column constant within a design unit that was synthesised row by row
 (\code{grain = FALSE}, or a collaborate grain with fewer than five units) carries
-a note saying the clone does not keep that grain.
+a note saying the clone does not keep that grain. With fewer than five units
+and the action \code{scramble}, the few real values can be read from the clone, and
+the column is graded \code{medium} in collaborate. So is a scrambled column
+of decimal numbers that is constant within a design unit and has fewer than
+five different values, which show roughly. A few whole numbers over five or
+more units show almost exactly and are graded \code{low}, because codes and scores
+repeat by nature.
 
 The grade of a re-simulated number compares rows. A shift on a design level
 of three or four rows, with within-level noise as large as the signal, can
@@ -125,7 +155,7 @@ As a reference point, a collaborate-mode clone of \code{agridat::besag.met}
 column, and none of its yields equals the original value.
 }
 \examples{
-r <- propose_roles(iris)
+r <- propose_roles(iris, detect = FALSE)
 r$role[r$col == "Sepal.Length"] <- "outcome"
 r$role[r$col == "Species"] <- "covariate"
 m <- mask(iris, r, mode = "collaborate", seed = 1)

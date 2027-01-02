@@ -27,7 +27,7 @@
 }
 
 # Validate one spec: columns present, outcome role, whole-numbered statuses,
-# no missing values, and times in order in the original.
+# no missing or infinite values, and times in order in the original.
 .check_event_spec <- function(spec, df, roles) {
   if (!is.list(spec) || is.null(spec$time) || is.null(spec$status)) {
     .events_refuse("Each `events` spec needs `time` and `status` column names.")
@@ -76,6 +76,18 @@
       )
     ))
   }
+  is_inf <- cols[vapply(.cols(df, cols), function(x) {
+    any(is.infinite(x))
+  }, logical(1))]
+  if (length(is_inf)) {
+    .events_refuse(c(
+      "Event column{?s} {.field {is_inf}} hold{?s/} infinite values.",
+      i = paste0(
+        "For an event that did not happen, give the last time the row was ",
+        "seen, with a status of 0."
+      )
+    ))
+  }
 
   if (length(time) > 1L) {
     tm <- as.matrix(.cols(df, time))
@@ -105,7 +117,9 @@
 }
 
 # `strata`: NULL (arm-blind) or the row strata patterns are permuted in.
-.synthesise_events <- function(df, spec, strata, jitter, min_stratum) {
+# `noise`: NULL, or the draw ("summary", "standard") when the times are noise.
+.synthesise_events <- function(df, spec, strata, jitter, min_stratum,
+                               noise = NULL) {
   n <- nrow(df)
   k <- length(spec$time)
 
@@ -123,8 +137,8 @@
   # pattern counts (per stratum) are exact and no real row keeps its own.
   grp <- if (is.null(strata)) rep("all", n) else as.character(strata)
   perm <- seq_len(n)
-  for (idx in split(seq_len(n), grp)) {
-    perm[idx] <- idx[sample.int(length(idx))]
+  for (idx in split(seq_len(n), factor(grp, .draw_order(unique(grp))))) {
+    perm[idx] <- idx[.draw_perm(length(idx))]
   }
   pattern_new <- pattern[perm]
   cell <- paste(grp, pattern_new, sep = "|")
@@ -133,10 +147,24 @@
   # Re-simulate free gaps within each stratum x pattern cell ------------------
   free_in <- function(rows) colSums(gaps[rows, , drop = FALSE] != 0) > 0L
   gaps_new <- matrix(0, nrow = n, ncol = k)
+  notes <- character()
+  if (!is.null(noise)) {
+    # Each free gap is drawn over all the rows whose status pattern has it.
+    for (j in seq_len(k)) {
+      pool <- .gap_pool(gaps, pattern, j)
+      if (!length(pool)) next
+      drawn <- .noise_column(
+        gaps[pool, j], noise, prefix = "",
+        name = sprintf("Gap %d of %s", j, paste(spec$time, collapse = ", "))
+      )
+      gaps_new[pattern_new %in% pattern[pool], j] <- drawn$x
+      notes <- c(notes, drawn$note)
+    }
+  }
   # Longest observed final time of the rows each draw came from.
   cap <- rep(Inf, n)
   pooled <- character()
-  for (cl in unique(cell)) {
+  for (cl in if (is.null(noise)) unique(cell)) {
     rows_new <- which(cell == cl)
     rows_obs <- which(cell_obs == cl)
     free <- free_in(rows_obs)
@@ -207,6 +235,7 @@
   pooled <- sort(unique(pooled))
   list(
     columns = out,
+    notes   = notes,
     report  = list(
       time     = spec$time,
       status   = spec$status,
@@ -214,7 +243,8 @@
       patterns = length(unique(pattern)),
       pooled   = pooled,
       clipped  = capped$clipped,
-      rescaled = capped$rescaled
+      rescaled = capped$rescaled,
+      noise    = noise
     )
   )
 }
@@ -259,6 +289,17 @@
 
 # One recipe/print line for an event report.
 .event_report_line <- function(er) {
+  if (!is.null(er$noise)) {
+    return(sprintf(
+      paste0(
+        "linked events %s: gaps drawn from %s, status patterns moved ",
+        "between rows%s."
+      ),
+      paste(er$time, collapse = " -> "),
+      if (er$noise == "standard") "a fixed scale" else "a summary",
+      if (isTRUE(er$strata)) ", within treatment" else ""
+    ))
+  }
   line <- sprintf(
     "linked events %s re-simulated as gaps within %d status pattern%s%s",
     paste(er$time, collapse = " -> "), er$patterns,

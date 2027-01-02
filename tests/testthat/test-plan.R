@@ -180,6 +180,50 @@ test_that("the owner's controls take a private seed and the real table", {
   expect_identical(own2@spec@effect, own@spec@effect)
 })
 
+test_that("the owner may pass the plan given to mask(), or the clone's plan", {
+  d <- .fx_plan_table()
+  specs <- list(
+    drawn = .fx_spec(),
+    fixed = control_spec(
+      on = "gen", target = "yield", n = 4L, seed = 77L,
+      effect = c(Variety2 = 1, Variety1 = -1)
+    ),
+    strata = .fx_spec(strata = c("site", "rep")),
+    null_only = control_spec(n = 4L, seed = 77L)
+  )
+  for (nm in names(specs)) {
+    p <- masque_plan(.fx_plan_roles(d), controls = specs[[nm]])
+    m <- mask(d, p, seed = 5L, quiet = TRUE)
+    rec <- recipe(m)
+    given <- controls(d, p, recipe = rec)
+    expect_identical(given@spec, controls(d, rec@plan, recipe = rec)@spec, label = nm)
+    from_clone <- controls(d, clone_plan(m), recipe = rec)
+    expect_identical(
+      as.data.frame(control_table(given, "negative", 2L)),
+      as.data.frame(control_table(from_clone, "negative", 2L)), label = nm
+    )
+    expect_identical(as.data.frame(given@truth), as.data.frame(from_clone@truth), label = nm)
+  }
+})
+
+test_that("a plan changed after mask() is refused in source vocabulary too", {
+  d <- .fx_plan_table()
+  r <- .fx_plan_roles(d)
+  rec <- recipe(mask(d, masque_plan(r, controls = .fx_spec()), seed = 5L, quiet = TRUE))
+  changed <- list(
+    control_spec(on = "gen", target = "yield", effect = list(sd = 0.6), n = 4L, seed = 77L),
+    control_spec(on = "gen", target = "yield", effect = list(sd = 0.5), n = 9L, seed = 77L),
+    control_spec(on = "gen", target = "yield", effect = list(sd = 0.5), n = 4L, seed = 78L),
+    .fx_spec(strata = "site")
+  )
+  for (s in changed) {
+    expect_error(
+      controls(d, masque_plan(r, controls = s), recipe = rec),
+      class = "masque_control_spec_changed_refusal"
+    )
+  }
+})
+
 test_that("the source side refuses what it should", {
   d <- .fx_plan_table()
   m <- mask(d, masque_plan(.fx_plan_roles(d), controls = .fx_spec()),

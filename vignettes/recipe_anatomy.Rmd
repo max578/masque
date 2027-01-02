@@ -25,7 +25,8 @@ set.seed(1)
 
 f <- system.file("extdata", "john_alpha.csv", package = "masque")
 df <- read.csv(f, stringsAsFactors = TRUE)
-plan <- propose_roles(df, mode = "collaborate")
+plan <- suppressWarnings(propose_roles(df, mode = "collaborate"))
+plan <- set_role(plan, "gen", role = "treatment")
 ```
 
 ## Why
@@ -37,12 +38,13 @@ happens when the original holds a value the recipe has never seen.
 
 The examples use `mode = "collaborate"`, because the default mode
 (`"null"`) keeps no structure beyond the design. The recipe works the same
-way in every mode.
+way in every mode. The plan gives `gen`, the genotype column, the role
+`treatment` (see *Getting started with masque*).
 
 ## What
 
 The recipe, taken from a `mask()` result with `recipe()`, holds the real
-labels, the original column names and the seed. Together with the
+labels, the original column names and the seed or key. Together with the
 synthetic it undoes every alias, so keep it with the original data and never send it with the
 synthetic.
 
@@ -67,10 +69,14 @@ class(rec)
 A recipe holds:
 
 - `masque_version`, `created_at`, `mode`: provenance.
-- `seed`: the seed of the call. With it the same call reproduces the same
-  alias maps, so keep it as private as the maps.
-- `roles`: each column's role and action, with the original column
-  names.
+- `seed` or `key`: the integer seed of the call, or the 256-bit key that was
+  drawn when no seed was given. Passed back as `seed`, either one repeats the
+  clone and its alias maps, so keep it as private as the maps. A key does so
+  in every session. An integer needs one that sorts text the same way, where
+  labels mix case or hold punctuation. Factor levels are part of the table: give
+  them in a fixed order, since `factor()` sorts them as the session does.
+- `roles`: each column's role and action, with the original column names and
+  each column's range or number of levels.
 - `conditional`, `ladder`, `conditioning_cols`, `conditioning_used`,
   `conditioning_dropped`, `conditioning_shifted`, `fallback_frac`: what a
   conditional clone asked for, the stratum it got, the columns it dropped
@@ -121,17 +127,19 @@ since, for example `coords` before 0.10.0 and `allow_unmasked_coords`
 before 0.11.0. It still prints, applies and unmasks. The changelog lists
 when each slot was added.
 
-It does not hold the copula covariance, the values of any re-simulated or
-noise column, or any file paths or usernames.
+It does not hold the copula covariance, the rows of any re-simulated or
+noise column, or any file paths or usernames. It does hold the exact smallest
+and largest value of each numeric and date column, in `roles`.
 
 A recipe built with `coords` records how its coordinates were masked, so
 an audit of the recipe does not need the original data back:
 
-```{r coords-account, eval = requireNamespace("maps", quietly = TRUE)}
+```{r coords-account, eval = requireNamespace("maps", quietly = TRUE), warning = FALSE}
 df_geo <- df
 df_geo$lat <- -34.9 + stats::runif(nrow(df_geo), -0.05, 0.05)
 df_geo$lon <- 138.6 + stats::runif(nrow(df_geo), -0.05, 0.05)
 plan_geo <- propose_roles(df_geo, mode = "collaborate")
+plan_geo <- set_role(plan_geo, "gen", role = "treatment")
 plan_geo <- set_role(plan_geo, c("lat", "lon"), action = "keep")
 
 m_geo <- mask(df_geo, plan_geo, mode = "collaborate", seed = 1L,
@@ -200,7 +208,9 @@ predictions pass through both functions unchanged. A numeric treatment
 that was aliased is mapped both ways, and `unmask()` returns its exact
 original values. `apply_recipe()` returns an aliased factor with the
 clone's levels in the clone's order, so a model fitted on
-the translated original has the same reference level as on the clone.
+the translated original has the same reference level as on the clone. An
+ordered factor that was coded comes back unordered from `apply_recipe()`, as
+it is in the clone, and `unmask()` restores its order.
 
 ### Fail-closed translation
 
@@ -245,13 +255,16 @@ A `mask_set()` result carries a recipe *bundle*: one recipe per table
 plus the shared cross-table link maps. The same `apply_recipe()` and
 `unmask()` verbs dispatch on it, operating table by table over a named
 list. `year` is made a factor before masking so that collaborate mode can
-alias it (see *Getting started with masque*):
+alias it, and `gen` is given the role `treatment` in both tables (see
+*Getting started with masque*):
 
-```{r set-bundle}
+```{r set-bundle, warning = FALSE}
 set_dir <- system.file("extdata", "met_set", package = "masque")
 originals <- read_set(set_dir)
 originals$agronomy[, year := factor(year)]
-ms <- mask_set(originals, mode = "collaborate", seed = 1L, quiet = TRUE)
+plans <- lapply(originals, propose_roles, mode = "collaborate")
+plans <- lapply(plans, set_role, "gen", role = "treatment")
+ms <- mask_set(originals, roles = plans, seed = 1L, quiet = TRUE)
 fwd_set <- apply_recipe(originals, recipe(ms))
 names(fwd_set)
 ```

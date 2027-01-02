@@ -9,7 +9,8 @@
 #'
 #' In collaborate mode the mask-time audit gates the write: unresolved
 #' HIGH leakage findings refuse the write (nothing is written) until the
-#' flagged columns are re-roled, aliased, or dropped - or the refusal is
+#' flagged columns are dropped or given an action that clears the finding, which
+#' the message names - or the refusal is
 #' explicitly overridden with `allow_high = TRUE`, which raises a
 #' `masque_high_override` warning so the exception stays visible.
 #'
@@ -19,10 +20,14 @@
 #'   treated as a folder, created if necessary, and receives one
 #'   `<table>.csv` per table.
 #' @param overwrite Logical. When `FALSE` (default), writing over an
-#'   existing file or a non-empty folder errors.
+#'   existing workbook, or into a folder that holds CSV files, errors. `TRUE`
+#'   replaces the workbook, or the files of the same name. Other CSV files in
+#'   the folder are never deleted. A `masque_files_left` warning names them, so
+#'   that an original table or an older clone is not shared by mistake.
 #' @param allow_high Logical (default `FALSE`). Override the HIGH-leakage
 #'   write refusal after your own review; the override is raised as a
-#'   `masque_high_override` warning.
+#'   `masque_high_override` warning. It is not recorded on the recipe, so
+#'   keep your own note of it.
 #'
 #' @return `path`, invisibly.
 #'
@@ -84,12 +89,16 @@ write_set <- function(m, path, overwrite = FALSE, allow_high = FALSE) {
 }
 
 .write_set_folder <- function(tables, dir, overwrite) {
+  existing <- character()
   if (dir.exists(dir)) {
     existing <- list.files(dir, pattern = "\\.csv$", ignore.case = TRUE)
     if (length(existing) && !overwrite) {
       cli::cli_abort(c(
         "{.file {dir}} already contains {length(existing)} CSV file{?s}.",
-        i = "Pass {.code overwrite = TRUE} to replace them."
+        i = paste0(
+          "Pass {.code overwrite = TRUE} to replace files of the same name. ",
+          "Other files in the folder stay."
+        )
       ))
     }
   } else {
@@ -98,5 +107,18 @@ write_set <- function(m, path, overwrite = FALSE, allow_high = FALSE) {
   for (nm in names(tables)) {
     file <- file.path(dir, paste0(nm, ".csv"))
     data.table::fwrite(tables[[nm]], file)
+  }
+  written <- paste0(names(tables), ".csv")
+  # Where the file system ignores case, x.csv replaces x.CSV under its old name.
+  renamed <- tolower(setdiff(written, list.files(dir)))
+  left <- setdiff(existing[!tolower(existing) %in% renamed], written)
+  if (length(left)) {
+    cli::cli_warn(c(
+      paste0(
+        "{.file {dir}} also holds {length(left)} CSV file{?s} that this set ",
+        "did not write: {.val {left}}."
+      ),
+      i = "Check {cli::qty(length(left))}{?it/them} before you share the folder."
+    ), class = "masque_files_left")
   }
 }

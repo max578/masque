@@ -2,7 +2,7 @@
 # joint verdicts feed the collaborate HIGH gate.
 
 .joint_roles <- function(df, spec, mode = "collaborate") {
-  r <- propose_roles(df, mode = mode)
+  r <- quiet_detection(propose_roles(df, mode = mode))
   for (col in names(spec)) {
     parts <- strsplit(spec[[col]], "/", fixed = TRUE)[[1L]]
     r <- if (length(parts) == 2L) {
@@ -338,14 +338,16 @@ test_that("a linked column is held fixed like a design column", {
   )
   expect_no_warning(
     ms <- mask_set(
-      tables, roles = roles, mode = "collaborate", seed = 1L, quiet = TRUE
+      tables, roles = roles, links = "site", mode = "collaborate", seed = 1L,
+      quiet = TRUE
     ),
     class = "masque_high_leakage"
   )
   soils <- ms@audit$soils
   # The shared map relabels in place: the link returns to its row by design.
   expect_identical(soils$same_row_pct[soils[["col"]] == "site"], 100)
-  expect_identical(soils$leakage_class[soils[["col"]] == "site"], "low")
+  # It is a covariate that `links` names, so its pattern is graded.
+  expect_identical(soils$leakage_class[soils[["col"]] == "site"], "medium")
   expect_identical(.joint_row_of(soils, "same_row_joint")$cols, "ph")
   local_audit <- audit_mask(
     mask_set(tables, roles = lapply(roles, function(r) {

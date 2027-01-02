@@ -9,8 +9,12 @@ two views of the same multi-environment soybean trial:
   `gen`, `size`, `protein`, `oil`.
 
 Both tables share the keys `env` (environment) and `gen` (genotype), so
-they demonstrate cross-table-consistent aliasing: a join of the two
-synthetic tables on `env` + `gen` still resolves after masking.
+they demonstrate cross-table-consistent aliasing. Confirm `gen` as the
+treatment in both tables first, with
+`set_role(roles, "gen", role = "treatment")`. A join of the two synthetic
+tables on `env` + `gen` then gives the same pairs of rows as the original
+join. In a default clone made without that step `gen` is drawn at random in
+each table, and the join is lost.
 
 ## Provenance
 
